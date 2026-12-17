@@ -1,0 +1,236 @@
+:root {
+  font:
+    13px/1.55 "Segoe UI Variable Text",
+    "Segoe UI Variable",
+    "Segoe UI",
+    "Microsoft YaHei UI",
+    "Microsoft YaHei",
+    sans-serif;
+  --mono: "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace;
+  --ink: #1c2638;
+  --muted: #58667d;
+  --line: #dce1ea;
+  --accent: #315bcc;
+  --accent-hover: #2548ac;
+  --accent-soft: #e9efff;
+  --chrome: #192338;
+  --panel: #fff;
+  --soft: #f4f6fa;
+  --canvas: #e1e5ec;
+  --danger: #b62f42;
+  --warning: #955200;
+  --hover: #eaeef5;
+  --focus: #476fdb;
+  --pane-header: 44px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  background: var(--panel);
+  color: var(--ink);
+  font-optical-sizing: auto;
+  color-scheme: light;
+  accent-color: var(--accent);
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+body {
+  overflow: hidden;
+}
+h2 {
+  font-size: 16px;
+  font-weight: 650;
+}
+h3 {
+  font-size: 14px;
+}
+small {
+  font-size: 12px;
+  color: var(--muted);
+}
+code,
+pre,
+kbd {
+  font-family: var(--mono);
+}
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid #cbd2df;
+  border-radius: 6px;
+  background: var(--panel);
+  transition:
+    background-color 160ms var(--ease),
+    color 160ms var(--ease),
+    border-color 160ms var(--ease),
+    opacity 160ms var(--ease);
+}
+button,
+select,
+summary,
+input:is([type="checkbox"], [type="radio"]) {
+  cursor: pointer;
+}
+button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.5;
+  white-space: nowrap;
+  background: transparent;
+  border-color: transparent;
+  min-height: 32px;
+  padding-block: 5px;
+}
+button svg,
+summary svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke-width: 1.75;
+}
+button:disabled,
+select:disabled,
+input:disabled,
+textarea:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button:where(:enabled:hover) {
+  background: var(--hover);
+}
+button:where(:enabled:active) {
+  background: #dce3ef;
+}
+button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+button[aria-pressed="true"]:where(:enabled:hover) {
+  background: #dce6ff;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+button:focus-visible,
+summary:focus-visible {
+  outline-offset: -2px;
+}
+button.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: white;
+  font-weight: 600;
+  padding: 6px 14px;
+}
+button.primary:enabled:hover {
+  background: var(--accent-hover);
+  color: white;
+}
+button.primary:enabled:active {
+  background: #1d398a;
+}
+button.primary:focus-visible {
+  outline-color: var(--panel);
+  outline-offset: -4px;
+}
+button.danger,
+.danger {
+  color: var(--danger);
+}
+button.danger:enabled:hover {
+  background: #fff0f2;
+}
+input:not([type="checkbox"]):not([type="radio"]),
+textarea {
+  width: 100%;
+}
+input:is([type="checkbox"], [type="radio"]) {
+  height: 16px;
+  width: 16px;
+  flex: none;
+  margin: 0;
+  vertical-align: middle;
+}
+:is(input, textarea, select):where(:enabled:hover) {
+  border-color: #9ba9be;
+}
+:is(input, textarea, select):focus-visible {
+  border-color: var(--focus);
+  outline-offset: -1px;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #69768c;
+}
+textarea {
+  resize: vertical;
+}
+::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background-color: #bec7d5;
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: #909eb4;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@keyframes panel-reveal {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes busy-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+dialog[open] {
+  animation: panel-reveal 180ms var(--ease);
+}
+dialog[open]::backdrop {
+  animation: fade-in 160ms var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  dialog[open]::backdrop {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

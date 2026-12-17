@@ -1,0 +1,83 @@
+.rm-env {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.rm-env section + section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.rm-env .rm-env-heading,
+.rm-env .rm-env-managed,
+.rm-env .rm-env-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rm-env .rm-env-heading span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.rm-env section p {
+  margin: 8px 0 16px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.rm-env .rm-env-path,
+.rm-env pre {
+  user-select: text;
+  font:
+    12px/1.65 "Cascadia Mono",
+    Consolas,
+    "Microsoft YaHei UI",
+    monospace;
+}
+.rm-env-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px 12px;
+}
+.rm-env-tools span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+}
+.rm-env-tools span svg {
+  color: var(--accent);
+}
+.rm-env .rm-env-heading .missing,
+.rm-env-tools .missing,
+.rm-env-tools .missing svg,
+.rm-env p[role="alert"] {
+  color: var(--danger);
+}
+.rm-env .rm-env-managed {
+  padding: 8px 0;
+  border-block-end: 1px solid var(--line);
+}
+.rm-env .rm-env-actions {
+  margin-top: 16px;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.rm-env button:not(.primary) {
+  border-color: var(--line);
+}
+.rm-env button.primary {
+  border-color: transparent;
+}
+.rm-env section p[role="status"],
+.rm-env p[role="alert"] {
+  margin: 16px 0 0;
+}
+.rm-env pre {
+  margin: 8px 0 0;
+  padding: 12px;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  max-height: 128px;
+  overflow-y: auto;
+  background: var(--soft);
+}

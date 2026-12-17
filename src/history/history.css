@@ -1,0 +1,337 @@
+dialog.rm-history {
+  width: min(1120px, 94vw);
+  height: min(800px, 89vh);
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 10px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+dialog.rm-history[open] {
+  display: flex;
+  flex-direction: column;
+}
+.rm-history::backdrop,
+.rm-history .rh-confirm {
+  background: rgb(15 25 46 / 35%);
+}
+.rm-history :is(.rh-title, .rh-tools, form, .rh-foot, .rh-git-row, .rh-legend) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.rm-history .rh-title {
+  min-height: 56px;
+  padding: 8px 16px 8px 24px;
+  border-bottom: 1px solid var(--line);
+  gap: 4px;
+}
+.rm-history .rh-title h2 {
+  padding-right: 20px;
+  margin-right: 12px;
+  border-right: 1px solid var(--line);
+}
+.rm-history .rh-title > span {
+  margin-left: auto;
+  color: var(--muted);
+}
+.rm-history .rh-title > button:last-child {
+  padding: 4px 8px;
+  color: var(--muted);
+}
+.rm-history .rh-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.rm-history :is(aside, main) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.rm-history aside {
+  flex: 0 0 28%;
+  min-width: 244px;
+  background: var(--soft);
+  border-right: 1px solid var(--line);
+}
+.rm-history main,
+.rm-history input:not([type="checkbox"]),
+.rm-history select {
+  flex: 1;
+  min-width: 0;
+}
+.rm-history input[type="checkbox"] {
+  margin: 0 4px 0 0;
+}
+.rm-history input[type="number"] {
+  max-width: 76px;
+  padding-inline: 6px;
+}
+.rm-history .rh-scroll {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 8px;
+}
+.rm-history .rh-scroll .rh-row {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rm-history .rh-row + .rh-row {
+  margin-top: 4px;
+}
+.rm-history .rh-row strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.rm-history .rh-row small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.rm-history button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  font-weight: 600;
+}
+.rm-history .rh-scroll button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+}
+.rm-history .rh-row[aria-pressed="true"] small {
+  color: var(--accent-hover);
+}
+.rm-history .rh-scroll button[aria-pressed="true"]:hover:enabled {
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+}
+.rm-history .rh-body form {
+  padding: 12px 16px;
+}
+.rm-history aside form {
+  justify-content: space-between;
+}
+.rm-history aside form button {
+  padding: 4px 8px;
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--accent);
+}
+.rm-history aside form button:hover:enabled {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.rm-history label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.rm-history aside form:first-child,
+.rm-history aside .rh-tools {
+  border-bottom: 1px solid var(--line);
+}
+.rm-history form:last-child {
+  border-top: 1px solid var(--line);
+}
+.rm-history .rh-tools {
+  padding: 12px 16px;
+  gap: 12px;
+}
+.rm-history .rh-tools > svg {
+  color: var(--muted);
+  flex: none;
+}
+.rm-history .rh-tools strong {
+  max-width: 30%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rm-history .rh-tools button:not(.primary, [aria-pressed]) {
+  border-color: var(--line);
+}
+.rm-history .rh-info {
+  padding: 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+  max-height: 20%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.rm-history .rh-info:empty + .rh-tools {
+  padding-top: 0;
+}
+.rm-history .rh-info p {
+  padding: 4px 12px;
+}
+.rm-history summary {
+  cursor: pointer;
+  color: var(--muted);
+  padding-block: 4px;
+  transition: color 160ms var(--ease);
+}
+.rm-history summary:hover,
+.rm-history details[open] > summary {
+  color: var(--accent-hover);
+}
+.rm-history .rh-compare {
+  border-block: 1px solid var(--line);
+  padding: 16px;
+  background: color-mix(in srgb, var(--soft) 38%, var(--panel));
+  scrollbar-gutter: stable;
+}
+.rm-history pre {
+  font:
+    13px/1.8 "Cascadia Mono",
+    Consolas,
+    "Microsoft YaHei UI",
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  user-select: text;
+}
+.rm-history .rh-foot {
+  font-size: 12px;
+  padding: 12px 16px;
+  color: var(--muted);
+  justify-content: space-between;
+}
+.rm-history .rh-legend {
+  gap: 16px;
+}
+.rm-history .rh-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rm-history .rh-legend span:last-child {
+  color: var(--accent-hover);
+}
+.rm-history .rh-legend span:first-child {
+  color: var(--danger);
+}
+.rm-history .rh-add {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+.rm-history .rh-del {
+  background: color-mix(in srgb, var(--danger) 9%, var(--panel));
+  color: var(--danger);
+  text-decoration: line-through;
+}
+.rm-history pre button {
+  float: right;
+  clear: right;
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--accent-hover);
+  font-size: 12px;
+  min-height: 26px;
+  margin-left: 12px;
+  padding: 2px 8px;
+}
+.rm-history .rh-error {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--panel));
+  padding: 12px 16px;
+  max-height: 22%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.rm-history .rh-empty {
+  margin: auto;
+  text-align: center;
+  max-width: 85%;
+  overflow-wrap: anywhere;
+}
+.rm-history .rh-empty p {
+  margin-bottom: 16px;
+}
+.rm-history .rh-compare p,
+.rm-history .rh-placeholder {
+  padding: 16px 8px;
+  color: var(--muted);
+  text-align: center;
+}
+.rm-history h3 {
+  font-size: 13px;
+  margin: 12px 8px 4px;
+}
+.rm-history .rh-git-row button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.rm-history .rh-git-row button:last-child {
+  padding: 4px 8px;
+}
+.rm-history .rh-commit details {
+  padding: 8px 16px;
+}
+.rm-history .rh-commit details input {
+  margin-top: 8px;
+  width: calc(50% - 4px);
+}
+.rm-history .rh-commit input + input {
+  margin-left: 8px;
+}
+.rm-history .rh-confirm {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.rm-history .rh-confirm section {
+  min-width: min(400px, 75%);
+  max-width: 75%;
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 24px;
+}
+.rm-history .rh-confirm h2 {
+  margin: 0 0 12px;
+}
+.rm-history .rh-confirm pre {
+  max-height: 45vh;
+  overflow: auto;
+}
+.rm-history .rh-confirm .rh-tools {
+  justify-content: flex-end;
+  padding: 20px 0 0;
+  gap: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rm-history .rh-confirm section {
+    animation: rh-in 160ms var(--ease);
+  }
+  @keyframes rh-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}

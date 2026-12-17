@@ -1,0 +1,94 @@
+{
+  "name": "revisemaster",
+  "version": "1.0.3",
+  "private": true,
+  "description": "Local TeX authoring and PDF review workbench",
+  "type": "module",
+  "main": "build/main.cjs",
+  "scripts": {
+    "dev": "npm run desktop && node scripts/dev.mjs",
+    "build": "npm run desktop && vite build && node scripts/install-skill.mjs --build",
+    "start": "electron .",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:desktop": "node scripts/check-desktop.cjs",
+    "test:author": "node scripts/check-author.cjs",
+    "test:tray": "node scripts/check-tray.cjs",
+    "test:ui": "node scripts/check-ui.cjs",
+    "install:skill": "node scripts/install-skill.mjs",
+    "package": "npm run build && node packaging/git.mjs && electron-builder --win portable && node packaging/skill.mjs",
+    "desktop": "node scripts/desktop.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/legacy-modes": "^6.5.5",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5",
+    "@types/adm-zip": "^0.5.8",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "latest",
+    "adm-zip": "^0.6.1",
+    "codemirror": "^6.0.2",
+    "diff": "^8.0.2",
+    "electron": "45.6.1",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^0.468.0",
+    "pdfjs-dist": "^6.5.438",
+    "playwright": "^1.65.2",
+    "prettier": "^3.10.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9",
+    "vite": "8.4.1"
+  },
+  "build": {
+    "appId": "local.revisemaster.app",
+    "productName": "ReviseMaster",
+    "afterPack": "packaging/wait-for-resource-edit.cjs",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "build/*.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "packaging/icon.ico",
+        "to": "icon.ico"
+      },
+      {
+        "from": "build/skills",
+        "to": "skills"
+      },
+      {
+        "from": "dist-git",
+        "to": "git"
+      },
+      {
+        "from": "docs/user-guide.md",
+        "to": "user-guide.md"
+      },
+      {
+        "from": "scripts/install-skill.mjs",
+        "to": "scripts/install-skill.mjs"
+      }
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "packaging/icon.ico",
+      "signExecutable": false
+    }
+  },
+  "overrides": {
+    "tar": "^8.1.4"
+  }
+}

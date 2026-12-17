@@ -1,0 +1,476 @@
+.rm-review {
+  --inset: 20px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--ink);
+  border-left: 1px solid var(--line);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.rm-review > header,
+.rm-review > footer,
+.rr-nav,
+.rr-row,
+.rr-tools,
+.rr-error {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+}
+.rm-review > header {
+  height: var(--pane-header);
+  padding: 0 calc(var(--inset) - 8px) 0 var(--inset);
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.rm-review h2 {
+  margin-right: auto;
+}
+.rm-review h3 {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  margin: 0 0 8px;
+}
+.rm-review button {
+  padding: 4px 8px;
+  gap: 6px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rm-review button:hover:enabled {
+  background: var(--soft);
+  color: var(--accent-hover);
+}
+.rm-review button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+.rm-review button.danger:hover:enabled {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--panel));
+}
+.rm-review .rr-primary {
+  padding-inline: 12px;
+  min-height: 36px;
+}
+.rm-review .rr-primary:hover:enabled {
+  background: var(--accent-hover);
+  color: white;
+}
+.rm-review kbd,
+.rr-muted,
+.rr-path,
+.rr-nav,
+.rr-tools,
+.rr-quote button {
+  font-size: 12px;
+  color: var(--muted);
+}
+.rm-review kbd {
+  font-family: inherit;
+}
+.rr-space {
+  flex: 1;
+}
+.rr-row {
+  justify-content: space-between;
+}
+.rr-nav {
+  padding: 4px calc(var(--inset) - 8px) 4px var(--inset);
+  border-bottom: 1px solid var(--line);
+  gap: 4px;
+}
+.rr-nav button {
+  padding-inline: 6px;
+}
+.rr-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.rr-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.rr-ready,
+.rr-accepted,
+.rr-processing,
+.rr-incoming,
+.rm-review .rr-link {
+  color: var(--accent);
+}
+.rr-failed {
+  color: var(--danger);
+}
+.rr-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: var(--inset);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-right: calc(var(--inset) - 8px);
+  scroll-padding-block: 8px;
+}
+.rr-index {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rr-index button {
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  padding: 8px 12px;
+}
+.rr-index small {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.rr-index button > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.rr-compose-title strong,
+.rr-option-title strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.rr-compose textarea,
+.rr-edit textarea {
+  display: block;
+  margin: 12px 0 8px;
+  min-height: 84px;
+  padding: 12px;
+  color: var(--ink);
+  background: var(--panel);
+  font-size: 14px;
+  line-height: 1.6;
+  caret-color: var(--accent);
+  transition:
+    border-color 160ms var(--ease),
+    box-shadow 160ms var(--ease);
+}
+.rm-review textarea:focus {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.rr-compose .rr-muted {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  line-height: 1.8;
+}
+.rr-tools {
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 12px 0;
+}
+.rr-tools button {
+  padding-inline: 6px;
+  color: var(--ink);
+  border-color: var(--line);
+}
+.rr-tools button[aria-pressed="true"] {
+  border-color: transparent;
+}
+.rr-scope {
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--soft);
+}
+.rr-scope button {
+  flex: 1 0 auto;
+  border-color: transparent;
+  padding-inline: 4px;
+}
+.rr-scope button:hover:enabled {
+  background: var(--panel);
+}
+.rr-scope button[aria-pressed="true"] {
+  font-weight: 600;
+  background: var(--panel);
+  border-color: var(--line);
+}
+.rr-quote {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.rr-quote button {
+  font-size: 12px;
+  text-align: left;
+  padding: 4px;
+}
+.rr-quote button:first-child {
+  margin-left: -4px;
+}
+.rr-quote p,
+.rr-prose,
+.rr-diff,
+.rr-edit textarea.rr-prose {
+  font:
+    16px/1.5 "Times New Roman",
+    "SimSun",
+    serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rr-quote p {
+  margin-top: 4px;
+}
+.rr-quote .rr-pdf-quote {
+  white-space: normal;
+}
+.rr-quote fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.rr-quote legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--warning);
+}
+.rr-quote label {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  font-size: 12px;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background-color 160ms var(--ease);
+}
+.rr-quote label:has(input:enabled):hover {
+  background: var(--soft);
+}
+.rr-quote label:has(input:checked) {
+  background: var(--accent-soft);
+}
+.rr-quote label:has(input:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+.rr-quote label small {
+  display: block;
+}
+.rr-quote input[type="radio"] {
+  margin: 2px 0 0;
+  flex: none;
+}
+.rr-option-title {
+  margin: 16px 0 8px;
+}
+.rr-options {
+  display: flex;
+  gap: 4px;
+  flex-direction: column;
+}
+.rr-options button {
+  flex: none;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 6px 8px;
+  gap: 12px;
+}
+.rr-options button[aria-pressed="true"] {
+  font-weight: 600;
+}
+.rr-options b {
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 12px;
+  text-align: center;
+  font-weight: 600;
+}
+.rr-options [aria-pressed="true"] b {
+  color: inherit;
+}
+.rr-options svg {
+  margin-left: auto;
+  stroke-width: 2.2;
+  opacity: 0;
+  transition: opacity 160ms var(--ease);
+}
+.rr-options [aria-pressed="true"] svg {
+  opacity: 1;
+}
+.rr-reason {
+  margin: 8px 0 12px;
+  padding-bottom: 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.rr-edit + .rr-edit {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.rr-path {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+.rr-path > span,
+.rr-edit textarea.rr-code {
+  font-family: "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace;
+}
+.rr-path small {
+  color: var(--accent);
+  flex: none;
+}
+.rr-edit textarea.rr-code {
+  font-size: 13px;
+}
+.rr-edit textarea {
+  margin-top: 8px;
+}
+.rr-diff {
+  margin: 8px 0;
+}
+.rr-diff del {
+  background: color-mix(in srgb, var(--danger) 9%, var(--panel));
+  color: var(--danger);
+}
+.rr-diff del + ins,
+.rr-diff ins + del {
+  margin-inline-start: 4px;
+}
+.rr-diff ins {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  text-underline-offset: 2px;
+}
+.rr-diff small {
+  display: block;
+  margin-bottom: 4px;
+  font:
+    600 12px/1.5 "Segoe UI Variable",
+    "Microsoft YaHei UI",
+    sans-serif;
+}
+.rr-error {
+  max-height: 84px;
+  overflow: auto;
+  align-items: start;
+  justify-content: space-between;
+  background: color-mix(in srgb, var(--danger) 7%, var(--panel));
+  color: var(--danger);
+  font-size: 12px;
+  padding: 8px var(--inset);
+}
+.rr-actions,
+.rm-review > footer,
+.rr-feedback {
+  flex: none;
+  padding: 12px var(--inset);
+  border-top: 1px solid var(--line);
+}
+.rr-actions {
+  padding-top: 8px;
+}
+.rr-actions .rr-primary {
+  width: 100%;
+  margin-top: 8px;
+}
+.rr-actions .rr-row button:first-child {
+  margin-left: -8px;
+}
+.rr-actions .rr-row button:last-child {
+  margin-right: -8px;
+}
+.rm-review > footer {
+  justify-content: space-between;
+  background: var(--soft);
+  padding-block: 8px;
+}
+.rm-review > footer button {
+  min-height: 36px;
+  padding-inline: 4px;
+}
+.rm-review > footer .rr-primary {
+  padding-inline: 12px;
+}
+.rr-feedback small {
+  max-height: 60px;
+  overflow: auto;
+}
+.rr-feedback button {
+  flex: none;
+}
+@media (max-width: 1200px), (max-height: 760px) {
+  .rm-review {
+    --inset: 16px;
+  }
+  .rr-actions {
+    padding-block: 4px 8px;
+  }
+  .rr-actions .rr-primary {
+    margin-top: 4px;
+  }
+}
+@media (max-height: 700px) {
+  .rr-scroll {
+    padding-block: 12px;
+  }
+  .rm-review h3 {
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+  .rr-quote {
+    margin-bottom: 8px;
+    padding-bottom: 8px;
+  }
+  .rr-option-title {
+    margin: 8px 0 4px;
+  }
+  .rr-options {
+    gap: 2px;
+  }
+  .rr-options button {
+    padding-block: 4px;
+  }
+  .rm-review > footer {
+    padding-block: 4px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rr-compose,
+  .rr-index,
+  .rr-diff {
+    animation: rr-appear 160ms var(--ease);
+  }
+  @keyframes rr-appear {
+    from {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

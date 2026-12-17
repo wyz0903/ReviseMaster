@@ -1,0 +1,9 @@
+node_modules/
+dist/
+release/
+.ui-test/
+*.log
+
+build/
+dist-git/
+/trash/
