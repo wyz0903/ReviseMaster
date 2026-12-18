@@ -4,7 +4,7 @@ import path from "node:path";
 import os from "node:os";
 import { parseArgs } from "node:util";
 const protocol = 2;
-const appVersion = "1.0.3";
+const appVersion = "1.1.0";
 const repo = "wyz0903/ReviseMaster";
 const releasesPage = "https://github.com/" + repo + "/releases";
 const latestApi = "https://api.github.com/repos/" + repo + "/releases/latest";
