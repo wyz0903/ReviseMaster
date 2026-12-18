@@ -10,7 +10,17 @@ const build = args.includes("--build");
 const bundle = path.join(root, "build", "skills", "revisemaster");
 const packed = fs.existsSync(path.join(source, "references", "agent-usage.md"));
 const input = (f) => fs.readFileSync(path.join(source, f), "utf8");
-const helper = input("scripts/agent.mjs");
+let helper = input("scripts/agent.mjs");
+const pkgFile = path.join(root, "package.json");
+if (!packed && fs.existsSync(pkgFile)) {
+  const pkgVersion = JSON.parse(fs.readFileSync(pkgFile, "utf8")).version;
+  if (typeof pkgVersion === "string" && pkgVersion.trim()) {
+    helper = helper.replace(
+      /const appVersion\s*=\s*"[^"]+";/,
+      `const appVersion = ${JSON.stringify(pkgVersion.trim())};`,
+    );
+  }
+}
 const version = Number(helper.match(/const protocol\s*=\s*(\d+)/)?.[1]);
 if (!version) throw Error("Missing connector protocol version.");
 const files = {
@@ -107,4 +117,8 @@ else {
       "revisemaster",
     ),
   );
+  const geminiConfig = path.join(os.homedir(), ".gemini", "config");
+  if (fs.existsSync(geminiConfig)) {
+    install(path.join(geminiConfig, "skills", "revisemaster"));
+  }
 }
