@@ -10,6 +10,13 @@ contextBridge.exposeInMainWorld("reviseMaster", {
       action: "update:openRelease",
       data: { url },
     }),
+  getTheme: () =>
+    ipcRenderer.invoke("rm:action", { action: "theme:get", data: {} }),
+  setTheme: (preference) =>
+    ipcRenderer.invoke("rm:action", {
+      action: "theme:set",
+      data: { preference },
+    }),
   subscribe: (callback) => {
     const handler = (_, state) => callback(state);
     ipcRenderer.on("rm:state", handler);

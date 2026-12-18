@@ -146,10 +146,10 @@ type Tab = {
 const syntax = StreamLanguage.define(stex);
 const highlighting = syntaxHighlighting(
   HighlightStyle.define([
-    { tag: [tags.tagName, tags.keyword], color: "var(--accent-hover)" },
-    { tag: [tags.atom, tags.number, tags.variableName], color: "#804419" },
+    { tag: [tags.tagName, tags.keyword], color: "var(--accent)" },
+    { tag: [tags.atom, tags.number, tags.variableName], color: "var(--code-atom)" },
     { tag: tags.comment, color: "var(--muted)", fontStyle: "italic" },
-    { tag: tags.bracket, color: "#646d82" },
+    { tag: tags.bracket, color: "var(--code-bracket)" },
     {
       tag: tags.invalid,
       color: "var(--danger)",

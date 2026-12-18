@@ -39,6 +39,9 @@ import {
   Terminal,
   ArchiveRestore,
   Download,
+  Sun,
+  Moon,
+  Monitor,
 } from "lucide-react";
 import type {
   Call,
@@ -68,6 +71,8 @@ declare global {
       checkUpdate: () => Promise<Response>;
       downloadUpdate: (d?: any) => Promise<Response>;
       openReleasePage: (url?: string) => Promise<Response>;
+      getTheme?: () => Promise<Response>;
+      setTheme?: (preference: "system" | "light" | "dark") => Promise<Response>;
       subscribe: (fn: (event: any) => void) => () => void;
       onClosing: (fn: () => Promise<boolean>) => () => void;
     };
@@ -117,6 +122,28 @@ export default function App() {
   );
   const [updateDownload, setUpdateDownload] =
     useState<UpdateDownloadResult | null>(null);
+  const [themePref, setThemePref] = useState<"system" | "light" | "dark">(
+    "system",
+  );
+  const applyThemeState = useCallback(
+    (next?: {
+      preference?: "system" | "light" | "dark";
+      resolved?: "light" | "dark";
+    }) => {
+      if (!next) return;
+      const resolved = next.resolved === "dark" ? "dark" : "light";
+      document.documentElement.dataset.theme = resolved;
+      if (next.preference) setThemePref(next.preference);
+    },
+    [],
+  );
+  const cycleTheme = useCallback(() => {
+    const order: ("system" | "light" | "dark")[] = ["system", "light", "dark"];
+    const next = order[(order.indexOf(themePref) + 1) % order.length];
+    void bridge.setTheme?.(next).then((r) => {
+      if (r?.ok) applyThemeState(r.value);
+    });
+  }, [themePref, applyThemeState]);
   const p = state?.project,
     a = state?.agent;
   const hasErrors = p?.diagnostics.some((d) => d.type === "error");
@@ -262,6 +289,10 @@ export default function App() {
       if (event.error) report(event.error);
       if (event.message) report(event.message);
       if (event.diagnostics) D(true);
+      if (event.theme) {
+        applyThemeState(event.theme);
+        return;
+      }
       if (event.update) {
         const next = event.update as UpdateCheckResult;
         setUpdateInfo(next);
@@ -295,6 +326,9 @@ export default function App() {
       }
     });
     document.addEventListener("keydown", keys, true);
+    void bridge.getTheme?.().then((r) => {
+      if (r?.ok) applyThemeState(r.value);
+    });
     void refresh()
       .then(() => call("env:status"))
       .then((env) => {
@@ -663,6 +697,25 @@ export default function App() {
           <Download />
           {updateInfo?.updateAvailable && <span className="dot online" />}
         </button>
+        <button
+          title={
+            themePref === "dark"
+              ? "外观：深色模式（点击切换为跟随系统）"
+              : themePref === "light"
+                ? "外观：浅色模式（点击切换为深色）"
+                : "外观：跟随系统（点击切换为浅色）"
+          }
+          aria-label="切换外观主题"
+          onClick={cycleTheme}
+        >
+          {themePref === "dark" ? (
+            <Moon />
+          ) : themePref === "light" ? (
+            <Sun />
+          ) : (
+            <Monitor />
+          )}
+        </button>
         <button title="TeX 环境" onClick={() => modal("env")}>
           <Settings2 />
         </button>
@@ -995,7 +1048,7 @@ export default function App() {
       {panel === "update" && (
         <Modal title="检查更新" close={close}>
           <Field
-            label={"当前版本 v" + (state?.version || updateInfo?.currentVersion || "1.0.3")}
+            label={"当前版本 v" + (state?.version || updateInfo?.currentVersion || "1.1.0")}
             detail="wyz0903/ReviseMaster"
           >
             <button

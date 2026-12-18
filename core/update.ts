@@ -282,7 +282,12 @@ export function parseSha256Sums(content: string): Map<string, string> {
 export function selectWindowsExeAsset(assets: UpdateAsset[]): UpdateAsset | null {
   const exes = assets.filter((a) => /\.exe$/i.test(a.name));
   if (!exes.length) return null;
-  return exes.find((a) => /^revisemaster/i.test(a.name)) || exes[0];
+  return (
+    exes.find((a) => /^revisemaster.*setup.*\.exe$/i.test(a.name)) ||
+    exes.find((a) => /setup.*\.exe$/i.test(a.name)) ||
+    exes.find((a) => /^revisemaster/i.test(a.name)) ||
+    exes[0]
+  );
 }
 
 export function selectSha256SumsAsset(assets: UpdateAsset[]): UpdateAsset | null {

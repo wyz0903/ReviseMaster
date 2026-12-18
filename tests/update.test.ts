@@ -97,6 +97,13 @@ test("parseReleasePayload produces structured result and filters unsafe fields",
   assert.equal(result.notes, "Bug fixes and improvements.");
   assert.equal(result.assets.length, 2);
   assert.equal(selectWindowsExeAsset(result.assets)?.name, "ReviseMaster 1.0.4.exe");
+  assert.equal(
+    selectWindowsExeAsset([
+      { name: "ReviseMaster-1.1.0-win-x64.exe", downloadUrl: "https://github.com/wyz0903/ReviseMaster/releases/download/v1.1.0/ReviseMaster-1.1.0-win-x64.exe", size: 100 },
+      { name: "ReviseMaster-1.1.0-win-x64-setup.exe", downloadUrl: "https://github.com/wyz0903/ReviseMaster/releases/download/v1.1.0/ReviseMaster-1.1.0-win-x64-setup.exe", size: 100 },
+    ])?.name,
+    "ReviseMaster-1.1.0-win-x64-setup.exe",
+  );
   assert.equal(selectSkillAsset(result.assets)?.name, "revisemaster.skill");
 
   const same = parseReleasePayload(payload, "1.0.4");

@@ -60,11 +60,11 @@
 }
 .rm-review .rr-primary {
   padding-inline: 12px;
-  min-height: 36px;
+  min-height: 34px;
 }
 .rm-review .rr-primary:hover:enabled {
-  background: var(--accent-hover);
-  color: white;
+  background: var(--accent-fill-hover);
+  color: var(--accent-on);
 }
 .rm-review kbd,
 .rr-muted,

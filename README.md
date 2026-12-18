@@ -3,12 +3,12 @@
 A local Windows x64 workbench for authoring TeX projects and reviewing changes in the compiled PDF.
 
 - Repository: `https://github.com/wyz0903/ReviseMaster`
-- Current release: `v1.0.3`
+- Current release: `v1.1.0`
 - License: [MIT](LICENSE)
 
 ## Run
 
-Download the portable Windows executable (`ReviseMaster 1.0.3.exe`) from GitHub Releases or open the built executable in `release/` (or `release/win-unpacked/ReviseMaster.exe` with its distribution directory intact). The application includes Git. On first use, select a TeX installation or provision one in the environment manager. Open **Agent** to install the connector skill in the current user's Codex and Claude skill directories.
+Download and run the Windows x64 installer (`ReviseMaster-1.1.0-win-x64-setup.exe`) from GitHub Releases (supports custom installation directory; defaults to per-user `%LOCALAPPDATA%\Programs\ReviseMaster` and preserves user settings and local history across upgrades), or open `release/win-unpacked/ReviseMaster.exe` from a local build. The application includes Git, supports Light / Dark / Follow System theme switching, and lets you select or provision a TeX installation on first use. Open **Agent** to install the connector skill in the current user's Codex and Claude skill directories.
 
 ## Updates
 
@@ -50,6 +50,6 @@ Tests create isolated workspaces in `.ui-test/`. For the optional PaperMaster in
 
 ## Windows package
 
-Run `npm run package`. Set `REVISEMASTER_GIT_ROOT` if Git for Windows is installed outside the standard Program Files location. Packaging builds the application, bundles the skill with its guide, copies the local Git executable, its runtime dependencies and license information, and writes the portable executable, unpacked directory, and `revisemaster.skill` archive into `release/`. The full TeX distribution is provisioned separately by the application.
+Run `npm run package`. Set `REVISEMASTER_GIT_ROOT` if Git for Windows is installed outside the standard Program Files location. Packaging builds the application, bundles the skill with its guide, copies the local Git executable, its runtime dependencies and license information, and writes the Windows NSIS installer (`ReviseMaster-1.1.0-win-x64-setup.exe`), unpacked directory, and `revisemaster.skill` archive into `release/`. The full TeX distribution is provisioned separately by the application.
 
 Run `node scripts/check-runtime.cjs` after packaging. It launches the unpacked application with a Windows-only search path, checks first-run detection, selects the test machine's TeX directory explicitly, then verifies Chinese typesetting, local Git and the connector through the bundled runtime. Also exercise the online and offline installation paths on a clean system before general distribution.

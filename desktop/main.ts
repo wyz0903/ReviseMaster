@@ -2,6 +2,7 @@ import {
   app,
   BrowserWindow,
   dialog,
+  nativeTheme,
   utilityProcess,
   ipcMain,
   shell,
@@ -25,6 +26,64 @@ const home =
   process.env.REVISEMASTER_DATA_DIR ||
   path.join(app.getPath("appData"), "ReviseMaster-TeX");
 app.setPath("userData", home);
+if (process.platform === "win32") app.setAppUserModelId("local.revisemaster.app");
+
+type ThemePreference = "system" | "light" | "dark";
+const VALID_THEMES = new Set<ThemePreference>(["system", "light", "dark"]);
+let themePref: ThemePreference = "system";
+
+function themePrefsFile() {
+  return path.join(home, "preferences.json");
+}
+
+function loadThemePreference(): ThemePreference {
+  try {
+    const raw = JSON.parse(fs.readFileSync(themePrefsFile(), "utf8"));
+    if (raw && VALID_THEMES.has(raw.theme)) return raw.theme;
+  } catch {}
+  return "system";
+}
+
+function saveThemePreference(pref: ThemePreference) {
+  try {
+    fs.mkdirSync(home, { recursive: true });
+    let data: Record<string, unknown> = {};
+    try {
+      data = JSON.parse(fs.readFileSync(themePrefsFile(), "utf8")) || {};
+    } catch {}
+    data.theme = pref;
+    fs.writeFileSync(themePrefsFile(), JSON.stringify(data, null, 2), "utf8");
+  } catch {}
+}
+
+function resolveTheme(pref: ThemePreference = themePref): "light" | "dark" {
+  if (pref === "dark") return "dark";
+  if (pref === "light") return "light";
+  return nativeTheme.shouldUseDarkColors ? "dark" : "light";
+}
+
+function currentThemeState() {
+  return { preference: themePref, resolved: resolveTheme(themePref) };
+}
+
+function broadcastTheme() {
+  const state = currentThemeState();
+  if (win && !win.isDestroyed()) {
+    win.setBackgroundColor(state.resolved === "dark" ? "#141923" : "#ffffff");
+    win.webContents.send("rm:state", { theme: state });
+  }
+}
+
+function setThemePreference(next: unknown) {
+  const pref: ThemePreference = VALID_THEMES.has(next as ThemePreference)
+    ? (next as ThemePreference)
+    : "system";
+  themePref = pref;
+  nativeTheme.themeSource = pref;
+  saveThemePreference(pref);
+  broadcastTheme();
+  return currentThemeState();
+}
 const test =
   process.env.REVISEMASTER_TEST === "1" && !!process.env.REVISEMASTER_DATA_DIR;
 const base = app.getAppPath();
@@ -98,6 +157,10 @@ async function native(op: string, d: any) {
 
 async function launch() {
   fs.mkdirSync(home, { recursive: true });
+  themePref = loadThemePreference();
+  nativeTheme.themeSource = themePref;
+  nativeTheme.on("updated", broadcastTheme);
+  const initialTheme = resolveTheme(themePref);
   win = new BrowserWindow({
     show: false,
     icon,
@@ -106,7 +169,7 @@ async function launch() {
     minWidth: 980,
     minHeight: 650,
     autoHideMenuBar: true,
-    backgroundColor: "#f4f6fa",
+    backgroundColor: initialTheme === "dark" ? "#141923" : "#ffffff",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       sandbox: true,
@@ -232,6 +295,12 @@ async function launch() {
         : RELEASES_PAGE_URL;
       await shell.openExternal(target);
       return { ok: true };
+    }
+    if (action === "theme:get") {
+      return { ok: true, value: currentThemeState() };
+    }
+    if (action === "theme:set") {
+      return { ok: true, value: setThemePreference(data?.preference) };
     }
     return send(action, data);
   });

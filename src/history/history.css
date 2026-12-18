@@ -18,7 +18,7 @@ dialog.rm-history[open] {
 }
 .rm-history::backdrop,
 .rm-history .rh-confirm {
-  background: rgb(15 25 46 / 35%);
+  background: var(--backdrop);
 }
 .rm-history :is(.rh-title, .rh-tools, form, .rh-foot, .rh-git-row, .rh-legend) {
   display: flex;

@@ -1,6 +1,6 @@
 {
   "name": "revisemaster",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "private": true,
   "description": "Local TeX authoring and PDF review workbench",
   "type": "module",
@@ -15,7 +15,7 @@
     "test:tray": "node scripts/check-tray.cjs",
     "test:ui": "node scripts/check-ui.cjs",
     "install:skill": "node scripts/install-skill.mjs",
-    "package": "npm run build && node packaging/git.mjs && electron-builder --win portable && node packaging/skill.mjs",
+    "package": "npm run build && node packaging/git.mjs && electron-builder --win nsis && node packaging/skill.mjs",
     "desktop": "node scripts/desktop.mjs",
     "typecheck": "tsc --noEmit"
   },
@@ -83,9 +83,30 @@
       }
     ],
     "win": {
-      "target": "portable",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "packaging/icon.ico",
       "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ReviseMaster",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "packaging/icon.ico",
+      "uninstallerIcon": "packaging/icon.ico",
+      "installerHeaderIcon": "packaging/icon.ico",
+      "language": "2052",
+      "artifactName": "ReviseMaster-${version}-win-x64-setup.exe"
     }
   },
   "overrides": {

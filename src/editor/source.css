@@ -110,7 +110,7 @@
   outline: none !important;
 }
 .cm-editor .cm-gutters {
-  background: #f8f9fc;
+  background: var(--soft);
   color: var(--muted);
   border-color: var(--line);
   font-size: 12px;
@@ -120,10 +120,10 @@
 }
 .cm-editor .cm-activeLine,
 .cm-editor .cm-activeLineGutter {
-  background: #edf2ff;
+  background: var(--code-active-line);
 }
 .cm-editor .cm-activeLineGutter {
-  color: var(--accent-hover);
+  color: var(--accent);
 }
 .cm-editor .cm-cursor {
   border-left-color: var(--accent);
@@ -132,15 +132,15 @@
   > .cm-scroller
   > .cm-selectionLayer
   .cm-selectionBackground {
-  background: #cfdcff;
+  background: var(--code-selection);
 }
 .cm-editor.cm-focused .cm-matchingBracket {
-  background: #cfdcff;
+  background: var(--code-selection);
   outline: 1px solid var(--accent);
 }
 .cm-editor .cm-tooltip-autocomplete > ul > li[aria-selected] {
-  background: var(--accent);
-  color: white;
+  background: var(--accent-fill);
+  color: var(--accent-on);
 }
 .cm-editor .cm-panels {
   background: var(--soft);
@@ -148,7 +148,7 @@
   font-size: 12px;
 }
 .cm-editor .cm-button {
-  background: var(--panel);
+  background: var(--elevated);
   border-color: var(--line);
 }
 .cm-editor .cm-button:hover {
@@ -158,14 +158,14 @@
   width: min(160px, 48%);
 }
 .cm-editor .cm-selectionMatch {
-  background: #e5ecff;
+  background: var(--code-match);
 }
 .conflict {
-  background: #fffaef;
+  background: var(--warning-soft);
   max-height: 55%;
   overflow: auto;
   padding: 16px;
-  border-bottom: 1px solid #eadcca;
+  border-bottom: 1px solid var(--warning-line);
 }
 .conflict strong {
   color: var(--warning);
@@ -180,10 +180,10 @@
 }
 .conflict del {
   color: var(--danger);
-  background: #ffebed;
+  background: var(--danger-soft);
 }
 .conflict ins {
-  color: var(--accent-hover);
+  color: var(--accent);
   background: var(--accent-soft);
 }
 .conflict button {

@@ -35,48 +35,58 @@
   user-select: none;
 }
 .chrome {
-  background: var(--chrome);
-  color: #eef2fc;
-  height: 52px;
+  background: var(--soft);
+  color: var(--ink);
+  height: 48px;
+  border-bottom: 1px solid var(--line);
 }
 .chrome button {
   padding: 4px 10px;
-  color: inherit;
+  color: var(--ink-secondary);
 }
 .chrome button:enabled:hover {
-  color: #fff;
-  background: #303e58;
+  color: var(--ink);
+  background: var(--hover);
 }
 .chrome button:enabled:active {
-  background: #394967;
+  background: var(--active);
 }
 .chrome button:focus-visible {
-  outline-color: #b8cbff;
+  outline-color: var(--focus);
 }
 .chrome svg {
-  color: #c2cee7;
+  color: var(--muted);
+}
+.chrome button:enabled:hover svg {
+  color: var(--ink);
 }
 .chrome .brand {
   display: flex;
   align-items: center;
   font-size: 16px;
   font-weight: 650;
-  letter-spacing: -0.35px;
+  letter-spacing: -0.02em;
   gap: 10px;
   padding: 4px 8px;
   margin-left: -4px;
   border: 1px solid transparent;
-  color: #fff;
+  color: var(--ink);
 }
 .brand > span {
-  width: 23px;
-  height: 23px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
   background: url("./brand.svg") center / contain no-repeat;
+}
+:root[data-theme="dark"] .brand > span {
+  box-shadow: 0 0 0 1px rgba(232, 238, 247, 0.16);
 }
 .chrome .project-btn {
   max-width: clamp(136px, 21vw, 420px);
   margin: 0 12px 0 12px;
   position: relative;
+  color: var(--ink);
+  font-weight: 500;
 }
 .project-btn span {
   white-space: nowrap;
@@ -85,9 +95,9 @@
 }
 .chrome-divider,
 .project-btn::before {
-  height: 18px;
-  border-left: 1px solid #43506a;
-  margin: 0 8px;
+  height: 16px;
+  border-left: 1px solid var(--line-strong);
+  margin: 0 6px;
 }
 .project-btn::before {
   position: absolute;
@@ -96,30 +106,33 @@
   content: "";
 }
 .chrome .engine {
-  color: #d4ddf3;
-  font-size: 13px;
+  color: var(--muted);
+  font-size: 12.5px;
 }
 .chrome :is(.engine, .project-btn) svg {
   width: 14px;
 }
 .chrome button.compile {
-  background: #426ad8;
-  color: white;
-  padding-inline: 16px;
+  background: var(--accent-fill);
+  color: var(--accent-on);
+  padding-inline: 14px;
   font-weight: 600;
   gap: 6px;
 }
 .chrome button.compile:hover:enabled {
-  background: #5077e6;
+  background: var(--accent-fill-hover);
+  color: var(--accent-on);
 }
 .chrome button.compile:active:enabled {
-  background: var(--accent);
+  background: var(--accent-fill-active);
 }
 .chrome button.running {
-  background: #6c3648;
+  background: var(--danger);
+  color: var(--accent-on);
 }
 .chrome button.running:hover:enabled {
-  background: #944257;
+  background: color-mix(in srgb, var(--danger) 85%, black);
+  color: var(--accent-on);
 }
 .chrome .compile svg {
   width: 14px;
@@ -175,21 +188,21 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #94a1b8;
+  background: var(--faint);
 }
 .dot.online {
   background: var(--accent);
 }
 .chrome .online {
-  background: #91b3ff;
+  background: var(--accent);
 }
 .status {
-  height: 32px;
+  height: 30px;
   border-top: 1px solid var(--line);
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--muted);
-  gap: 20px;
-  background: #f8f9fc;
+  gap: 18px;
+  background: var(--soft);
   font-variant-numeric: tabular-nums;
 }
 .status button {
@@ -248,7 +261,7 @@
 }
 .navigation {
   width: clamp(204px, 17vw, 304px);
-  background: #f6f8fc;
+  background: var(--soft);
   border-right: 1px solid var(--line);
   flex: none;
 }
@@ -380,7 +393,7 @@
   background: var(--hover);
 }
 :is(.chapter, .file-row) button:last-child:hover {
-  background: #d8dfeb;
+  background: var(--active);
 }
 .chapter:not(:first-child)[data-level="1"] {
   margin-top: 6px;
@@ -390,7 +403,7 @@
   padding-left: 12px;
 }
 .chapter:not([data-level="1"]) {
-  color: #45546e;
+  color: var(--ink-secondary);
 }
 .chapter:not([data-level="1"]) button:first-child {
   padding-left: 28px;
@@ -403,20 +416,20 @@
   padding-left: 44px;
 }
 .outline .chapter.current {
-  background: var(--accent);
-  color: white;
+  background: var(--accent-fill);
+  color: var(--accent-on);
 }
 .chapter.current button:first-child {
   font-weight: 600;
 }
 .outline .chapter.current:hover {
-  background: var(--accent-hover);
+  background: var(--accent-fill-hover);
 }
 .chapter.current button:focus-visible {
-  outline-color: white;
+  outline-color: var(--accent-on);
 }
 .chapter.current button:last-child:hover {
-  background: #ffffff26;
+  background: rgba(255, 255, 255, 0.16);
 }
 .file-tree details {
   padding-left: 12px;
@@ -446,11 +459,11 @@
 }
 .file-row button.main-file {
   font-weight: 600;
-  color: var(--accent-hover);
+  color: var(--accent);
 }
 .file-row:has([aria-current="true"]) {
-  background: #dfe8ff;
-  color: var(--accent-hover);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .file-tree svg {
   color: var(--muted);
@@ -664,8 +677,10 @@
 dialog.modal {
   padding: 0;
   color: var(--ink);
+  background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-dialog);
   width: min(540px, 90vw);
   max-height: 88vh;
   overflow: hidden;
@@ -674,15 +689,15 @@ dialog.modal {
   width: min(840px, 90vw);
 }
 .modal::backdrop {
-  background: rgb(14 25 49 / 36%);
+  background: var(--backdrop);
 }
 .modal > div > header {
-  height: 56px;
+  height: 52px;
   padding: 0 16px 0 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #f8f9fc;
+  background: var(--soft);
   border-bottom: 1px solid var(--line);
 }
 .modal > div > header h2 {
@@ -810,7 +825,7 @@ dialog.modal {
   bottom: 44px;
   transform: translateX(-50%);
   background: var(--chrome);
-  color: white;
+  color: var(--chrome-ink);
   padding: 6px 8px 6px 16px;
   display: flex;
   align-items: center;
@@ -818,11 +833,15 @@ dialog.modal {
   max-width: 70%;
   overflow-wrap: anywhere;
   z-index: 99;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-dialog);
   animation: panel-reveal 180ms var(--ease);
 }
+.toast button {
+  color: inherit;
+}
 .toast button:hover {
-  background: #ffffff24;
+  background: color-mix(in srgb, currentColor 14%, transparent);
 }
 @media (max-height: 740px) {
   .welcome {

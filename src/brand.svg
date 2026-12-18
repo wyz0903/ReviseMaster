@@ -1,4 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <path fill="#fff" d="M1.4 4.8Q8 4.8 14.6 9.2V29Q8 24.6 1.4 24.6Z"/>
-  <path fill="#8cacff" d="M17.4 9.2Q21.2 4.3 26 2.2V22Q21.2 24.1 17.4 29ZM28.2 5.4L30.6 5V24.6Q26 24.6 21.5 27Q24 24.5 28.2 23.4Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg-re" x1="0.28" y1="0" x2="0.72" y2="1">
+      <stop offset="0%" stop-color="#2c2722"/>
+      <stop offset="100%" stop-color="#181512"/>
+    </linearGradient>
+    <linearGradient id="rim-re" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fffaf2" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#fffaf2" stop-opacity="0.055"/>
+    </linearGradient>
+    <linearGradient id="ivory-re" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fdfaf4"/>
+      <stop offset="100%" stop-color="#f1ebe0"/>
+    </linearGradient>
+    <linearGradient id="dot-re" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5e8af8"/>
+      <stop offset="100%" stop-color="#315bcc"/>
+    </linearGradient>
+  </defs>
+  
+  <path d="M 64 8 L 192 8 C 226.72 8 248 29.28 248 64 L 248 192 C 248 226.72 226.72 248 192 248 L 64 248 C 29.28 248 8 226.72 8 192 L 8 64 C 8 29.28 29.28 8 64 8 Z" fill="url(#bg-re)"/>
+  
+  <g transform="translate(128 128) scale(1.06) translate(-128 -128)">
+    <g fill="url(#ivory-re)">
+      
+  <g transform="translate(128 128) scale(0.95) translate(-128 -128)">
+    <path fill-rule="evenodd" d="M34 73 H73 A33 33 0 0 1 82 137.8 L107 181 H81.5 L59.5 140 H57 V181 H34 Z M57 93.5 V119.5 H72 A13 13 0 0 0 72 93.5 Z"/>
+    <path fill-rule="evenodd" d="M149 102.5 C169.5 102.5 182 117.5 182 141.5 V148.5 H135.5 C137 158.5 143.5 164.5 153.5 164.5 C161 164.5 167 161.5 171.5 156.5 L181.5 169 C174 178 164 182.5 151.5 182.5 C129 182.5 114 167 114 142.5 C114 118 128.5 102.5 149 102.5 Z M161.5 133.5 C161 124.5 156 119.5 148.5 119.5 C141 119.5 136.5 124.5 135.5 133.5 Z"/>
+  </g>
+
+    </g>
+    <circle cx="204" cy="166.5" r="12" fill="url(#dot-re)"/>
+  </g>
 </svg>
