@@ -1,18 +1,22 @@
 # ReviseMaster
 
-A local Windows x64 workbench for authoring TeX projects and reviewing changes in the compiled PDF.
+[Download for Windows](https://github.com/wyz0903/ReviseMaster/releases/latest) · [Preview and verify](https://wyz0903.github.io/en/tools/revisemaster/) · [Chinese guide](docs/user-guide.md) · [MIT License](LICENSE)
 
-- Repository: `https://github.com/wyz0903/ReviseMaster`
-- Current release: `v1.2.0`
-- License: [MIT](LICENSE)
+Edit LaTeX beside the compiled PDF, annotate a passage and review each proposed change before you apply it. Projects and revision history stay on your computer.
+
+[![Reviewing a proposed edit alongside the compiled PDF](https://wyz0903.github.io/previews/revisemaster/review.webp)](https://wyz0903.github.io/tools/revisemaster/)
 
 ## Run
 
-Download and run the Windows x64 installer (`ReviseMaster-1.2.0-win-x64-setup.exe`) from GitHub Releases (supports custom installation directory; defaults to per-user `%LOCALAPPDATA%\Programs\ReviseMaster` and preserves user settings and local history across upgrades), or open `release/win-unpacked/ReviseMaster.exe` from a local build. The application includes Git, supports Light / Dark / Follow System theme switching, and lets you select or provision a TeX installation on first use. Open **Agent** to install the connector skill in the current user's Codex and Claude skill directories.
+Run the Windows x64 installer or open `release/win-unpacked/ReviseMaster.exe` from a local build. The installer defaults to `%LOCALAPPDATA%\Programs\ReviseMaster` and preserves settings and project history on upgrade.
+
+1. Select an existing TeX installation or let ReviseMaster install one. Git is bundled.
+2. Open the project folder. Press **Ctrl+K** to jump to a file, section or command.
+3. To review changes with an agent, open **Agent** and install the connector for your client. The [author guide](docs/user-guide.md) covers comments, drafts and review decisions.
 
 ## Updates
 
-ReviseMaster performs a silent, offline-safe update check against `wyz0903/ReviseMaster` after startup and notifies you only when a newer release exists. You can also check and download updates manually from the header button, the **Agent** panel, or the system tray menu (**检查更新**); downloaded `.exe` installers must match the published size and `SHA256SUMS.txt` and revealed in Explorer. AI agents can discover newer desktop releases and `revisemaster.skill` packages via `node scripts/agent.mjs check-update` (documented in [Agent usage](docs/agent-usage.md)).
+ReviseMaster checks GitHub after startup and notifies you when a newer version is available. Select **检查更新** in the header, **Agent** panel or tray menu for a manual check. ReviseMaster verifies the installer size and SHA-256 digest before showing the file in Explorer. Agents can check for desktop and connector updates with [the command-line client](docs/agent-usage.md).
 
 ## Documentation map
 
@@ -50,6 +54,6 @@ Tests create isolated workspaces in `.ui-test/`. For the optional PaperMaster in
 
 ## Windows package
 
-Run `npm run package`. Set `REVISEMASTER_GIT_ROOT` if Git for Windows is installed outside the standard Program Files location. Packaging builds the application, bundles the skill with its guide, copies the local Git executable, its runtime dependencies and license information, and writes the Windows NSIS installer (`ReviseMaster-1.2.0-win-x64-setup.exe`), unpacked directory, and `revisemaster.skill` archive into `release/`. The full TeX distribution is provisioned separately by the application.
+Run `npm run package`. Set `REVISEMASTER_GIT_ROOT` if Git for Windows is installed outside the standard Program Files location. Packaging builds the application, bundles the skill with its guide, copies the local Git executable, its runtime dependencies and license information, and writes the Windows installer, unpacked directory, and `revisemaster.skill` archive into `release/`. The full TeX distribution is provisioned separately by the application.
 
 Run `node scripts/check-runtime.cjs` after packaging. It launches the unpacked application with a Windows-only search path, checks first-run detection, selects the test machine's TeX directory explicitly, then verifies Chinese typesetting, local Git and the connector through the bundled runtime. Also exercise the online and offline installation paths on a clean system before general distribution.
