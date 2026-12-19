@@ -115,8 +115,13 @@ let watcher: fs.FSWatcher | undefined,
   timer: NodeJS.Timeout | undefined,
   changeTimer: NodeJS.Timeout | undefined;
 let rerun = false;
-const prefs = () => save(path.join(home, "preferences.json"), { recent, pm });
-const settings = () => save(path.join(project!.dataDir, "config.json"), config);
+const prefs = () => channel.postMessage({ preferences: { recent, pm } });
+let pageTimer: ReturnType<typeof setTimeout> | undefined;
+function settings() {
+  clearTimeout(pageTimer);
+  pageTimer = undefined;
+  save(path.join(project!.dataDir, "config.json"), config);
+}
 const read = (file: string) => decode(project!.read(file));
 const dataFor = (root: string) =>
   path.join(
@@ -241,6 +246,7 @@ function changed() {
   schedule();
 }
 function closeProject() {
+  if (pageTimer) settings();
   clearTimeout(timer);
   clearTimeout(changeTimer);
   rerun = false;
@@ -518,15 +524,23 @@ async function run(action: string, d: any = {}): Promise<any> {
     script = d.script;
     appVersion = typeof d.version === "string" ? d.version : "";
     test = d.test;
-    const pref = json(path.join(home, "preferences.json"), {});
-    recent = pref.recent || [];
-    pm = pref.pm || process.env.PAPERMASTER_EXE || "";
+    const pref = d.preferences;
+    recent = Array.isArray(pref.recent)
+      ? pref.recent
+          .filter((item: unknown) => typeof item === "string")
+          .slice(0, 18)
+      : [];
+    pm =
+      (typeof pref.pm === "string" && pref.pm) ||
+      process.env.PAPERMASTER_EXE ||
+      "";
     agent = await createAgent({
       directory: home,
       appVersion,
       project: () => project,
       allow: () => !!state?.agentAllowed,
       notify: () => notify(),
+      progress: (reviewProgress) => notify({ reviewProgress }),
       open: async (target) => {
         if (state) throw Error("请先在工作台关闭当前项目");
         if (
@@ -727,8 +741,22 @@ async function run(action: string, d: any = {}): Promise<any> {
     return;
   }
   if (action === "page") {
+    if (
+      !Number.isSafeInteger(d.page) ||
+      d.page <= 0 ||
+      d.page === s.page ||
+      s.trial
+    )
+      return;
     option().page = s.page = d.page;
-    settings();
+    clearTimeout(pageTimer);
+    pageTimer = setTimeout(() => {
+      try {
+        settings();
+      } catch (e) {
+        report(e);
+      }
+    }, 350);
     return;
   }
   if (action === "build") return build();
@@ -875,18 +903,21 @@ async function run(action: string, d: any = {}): Promise<any> {
       edits.push({ path: d.to, before: null, after: old });
     }
     const short = path.posix.basename(d.file, path.posix.extname(d.file));
-    const affected = search(s.files, read, short).filter(
-      (v) => v.file !== d.file,
+    const affected = search(
+      s.files.filter((f) => f !== d.file),
+      read,
+      short,
+      0,
+      10,
     );
     const title = del ? "删除 " + d.file + "？" : d.file + " → " + d.to;
     if (
       !(await confirm(
         title,
         "可能受影响的位置 " +
-          affected.length +
+          affected.total +
           " 处，引用路径需自行核对。\n" +
-          affected
-            .slice(0, 10)
+          affected.hits
             .map((v) => v.file + ":" + v.line + " " + v.quote.slice(0, 95))
             .join("\n"),
         del ? "删除" : "移动",
@@ -895,7 +926,11 @@ async function run(action: string, d: any = {}): Promise<any> {
       return;
     return update(edits, title);
   }
-  if (action === "find") return search(s.files, read, d.q);
+  if (action === "find") {
+    const offset =
+      Number.isSafeInteger(d.offset) && d.offset > 0 ? d.offset : 0;
+    return search(s.files, read, d.q, offset);
+  }
   if (action === "replace") {
     if (!d.q || d.q === d.value) throw Error("请填写不同的查找和替换内容");
     const edits: Change[] = [];
@@ -936,7 +971,7 @@ async function run(action: string, d: any = {}): Promise<any> {
   if (action === "pm:export") return paperMaster(pm, "", d.id);
   if (action === "bib:add") {
     const r = references("", d.entry)[0];
-    if (!r || !d.file.endsWith(".bib")) throw Error("文献格式或目标无效");
+    if (!r || !/\.bib$/i.test(d.file)) throw Error("文献格式或目标无效");
     const existing = duplicate(s.index.refs, r);
     if (existing)
       throw Error(

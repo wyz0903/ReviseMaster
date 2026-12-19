@@ -3,8 +3,8 @@ contextBridge.exposeInMainWorld("reviseMaster", {
   invoke: (action, data) => ipcRenderer.invoke("rm:action", { action, data }),
   checkUpdate: () =>
     ipcRenderer.invoke("rm:action", { action: "update:check", data: {} }),
-  downloadUpdate: (data = {}) =>
-    ipcRenderer.invoke("rm:action", { action: "update:download", data }),
+  downloadUpdate: () =>
+    ipcRenderer.invoke("rm:action", { action: "update:download" }),
   openReleasePage: (url) =>
     ipcRenderer.invoke("rm:action", {
       action: "update:openRelease",

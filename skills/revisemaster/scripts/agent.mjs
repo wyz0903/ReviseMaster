@@ -4,7 +4,7 @@ import path from "node:path";
 import os from "node:os";
 import { parseArgs } from "node:util";
 const protocol = 2;
-const appVersion = "1.1.0";
+const appVersion = "1.2.0";
 const repo = "wyz0903/ReviseMaster";
 const releasesPage = "https://github.com/" + repo + "/releases";
 const latestApi = "https://api.github.com/repos/" + repo + "/releases/latest";
@@ -16,6 +16,7 @@ const commands = {
   inspect: "[--snapshot ID | --job ID]",
   read: "--snapshot ID --path RELATIVE_FILE [--out ABS_FILE]",
   wait: "[--out ABS_FILE] [--timeout 600]",
+  progress: "--job ID --stage drafting|checking",
   propose: "--job ID --file ABS_JSON",
   complete: "--job ID --summary TEXT",
   fail: "--job ID --error TEXT",
@@ -153,6 +154,7 @@ async function main() {
         "path",
         "snapshot",
         "job",
+        "stage",
         "out",
         "timeout",
         "file",
@@ -211,10 +213,13 @@ async function main() {
           return;
         }
       } catch {
-        if (args.descriptor) throw Error("Unable to reach local ReviseMaster bridge.");
+        if (args.descriptor)
+          throw Error("Unable to reach local ReviseMaster bridge.");
       }
     }
-    const result = await checkUpdateDirect(descriptor?.appVersion || appVersion);
+    const result = await checkUpdateDirect(
+      descriptor?.appVersion || appVersion,
+    );
     console.log(JSON.stringify(result, null, 2));
     return;
   }
@@ -297,6 +302,9 @@ async function main() {
       }
       break;
     }
+    case "progress":
+      result = await request({ jobId: job(), stage: required("stage") });
+      break;
     case "propose":
       result = await request({
         jobId: job(),

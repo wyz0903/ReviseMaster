@@ -25,6 +25,7 @@ export function attachTray(
     if (quitting || win.isDestroyed()) return;
     if (pending?.intent === "hide") cancelPending();
     if (win.isMinimized()) win.restore();
+    if (test) return win.showInactive();
     win.show();
     win.focus();
   }

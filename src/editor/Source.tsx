@@ -35,7 +35,12 @@ import {
 } from "lucide-react";
 import type { Call, Workspace, Anchor } from "../../contracts/workspace";
 
-export type Cursor = { file: string; line?: number; insert?: string };
+export type Cursor = {
+  file: string;
+  line?: number;
+  match?: string;
+  insert?: string;
+};
 export type EditorHandle = {
   flush: () => Promise<void>;
   hasPendingEdits: () => boolean;
@@ -147,7 +152,10 @@ const syntax = StreamLanguage.define(stex);
 const highlighting = syntaxHighlighting(
   HighlightStyle.define([
     { tag: [tags.tagName, tags.keyword], color: "var(--accent)" },
-    { tag: [tags.atom, tags.number, tags.variableName], color: "var(--code-atom)" },
+    {
+      tag: [tags.atom, tags.number, tags.variableName],
+      color: "var(--code-atom)",
+    },
     { tag: tags.comment, color: "var(--muted)", fontStyle: "italic" },
     { tag: tags.bracket, color: "var(--code-bracket)" },
     {
@@ -292,7 +300,7 @@ export default forwardRef<EditorHandle, Props>(function Source(props, ref) {
   useEffect(() => {
     let disposed = false;
     async function load() {
-      const { file, line, insert } = props.target;
+      const { file, line, match, insert } = props.target;
       let t = tabs.current.get(file);
       if (!t) {
         const base = await props.call("read", { file });
@@ -306,11 +314,16 @@ export default forwardRef<EditorHandle, Props>(function Source(props, ref) {
       else view.current.setState(t.doc);
       const v = view.current;
       if (line) {
-        const pos = v.state.doc.line(
+        const row = v.state.doc.line(
           Math.max(1, Math.min(line, v.state.doc.lines)),
-        ).from;
+        );
+        const at = match ? row.text.indexOf(match) : -1;
+        const pos = row.from + Math.max(0, at);
         v.dispatch({
-          selection: { anchor: pos },
+          selection: {
+            anchor: pos,
+            head: at >= 0 && match ? pos + match.length : pos,
+          },
           effects: EditorView.scrollIntoView(pos, { y: "center" }),
         });
       }

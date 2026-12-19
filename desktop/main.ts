@@ -26,34 +26,29 @@ const home =
   process.env.REVISEMASTER_DATA_DIR ||
   path.join(app.getPath("appData"), "ReviseMaster-TeX");
 app.setPath("userData", home);
-if (process.platform === "win32") app.setAppUserModelId("local.revisemaster.app");
+if (process.platform === "win32")
+  app.setAppUserModelId("local.revisemaster.app");
 
 type ThemePreference = "system" | "light" | "dark";
 const VALID_THEMES = new Set<ThemePreference>(["system", "light", "dark"]);
 let themePref: ThemePreference = "system";
 
-function themePrefsFile() {
-  return path.join(home, "preferences.json");
+const preferencesFile = path.join(home, "preferences.json");
+let preferences: Record<string, unknown> = {};
+function loadPreferences() {
+  if (!fs.existsSync(preferencesFile)) return;
+  const saved = JSON.parse(fs.readFileSync(preferencesFile, "utf8"));
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return;
+  preferences = saved;
+  if (VALID_THEMES.has(saved.theme)) themePref = saved.theme;
 }
 
-function loadThemePreference(): ThemePreference {
-  try {
-    const raw = JSON.parse(fs.readFileSync(themePrefsFile(), "utf8"));
-    if (raw && VALID_THEMES.has(raw.theme)) return raw.theme;
-  } catch {}
-  return "system";
-}
-
-function saveThemePreference(pref: ThemePreference) {
-  try {
-    fs.mkdirSync(home, { recursive: true });
-    let data: Record<string, unknown> = {};
-    try {
-      data = JSON.parse(fs.readFileSync(themePrefsFile(), "utf8")) || {};
-    } catch {}
-    data.theme = pref;
-    fs.writeFileSync(themePrefsFile(), JSON.stringify(data, null, 2), "utf8");
-  } catch {}
+// Both theme and project preferences have one writer.
+function savePreferences(changes: Record<string, unknown>) {
+  const next = { ...preferences, ...changes };
+  fs.writeFileSync(preferencesFile + ".new", JSON.stringify(next), "utf8");
+  fs.renameSync(preferencesFile + ".new", preferencesFile);
+  preferences = next;
 }
 
 function resolveTheme(pref: ThemePreference = themePref): "light" | "dark" {
@@ -78,9 +73,9 @@ function setThemePreference(next: unknown) {
   const pref: ThemePreference = VALID_THEMES.has(next as ThemePreference)
     ? (next as ThemePreference)
     : "system";
+  savePreferences({ theme: pref });
   themePref = pref;
   nativeTheme.themeSource = pref;
-  saveThemePreference(pref);
   broadcastTheme();
   return currentThemeState();
 }
@@ -157,12 +152,22 @@ async function native(op: string, d: any) {
 
 async function launch() {
   fs.mkdirSync(home, { recursive: true });
-  themePref = loadThemePreference();
+  try {
+    loadPreferences();
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    // Keep damaged preferences for recovery before the next successful save.
+    fs.copyFileSync(
+      preferencesFile,
+      preferencesFile + ".invalid-" + Date.now(),
+    );
+  }
   nativeTheme.themeSource = themePref;
   nativeTheme.on("updated", broadcastTheme);
   const initialTheme = resolveTheme(themePref);
   win = new BrowserWindow({
     show: false,
+    ...(test ? { opacity: 0, skipTaskbar: true, focusable: false } : {}),
     icon,
     width: 1500,
     height: 980,
@@ -172,11 +177,13 @@ async function launch() {
     backgroundColor: initialTheme === "dark" ? "#141923" : "#ffffff",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
+      backgroundThrottling: !test,
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
     },
   });
+  if (test) win.setIgnoreMouseEvents(true);
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.webContents.session.setPermissionRequestHandler(
@@ -194,6 +201,15 @@ async function launch() {
         });
       } catch (e: any) {
         worker.postMessage({ reply: m.id, error: e.message });
+      }
+    } else if (m.preferences) {
+      try {
+        savePreferences(m.preferences);
+      } catch {
+        if (!win.isDestroyed())
+          win.webContents.send("rm:state", {
+            error: "无法保存最近项目和文献设置。",
+          });
       }
     } else if (m.event) {
       if (!win.isDestroyed()) win.webContents.send("rm:state", m.event);
@@ -213,6 +229,20 @@ async function launch() {
         error: "工作进程退出，请重新启动软件。",
       });
     }
+  });
+  const initial = test
+    ? process.env.REVISEMASTER_TEST_PROJECT
+    : process.argv
+        .slice(app.isPackaged ? 1 : 2)
+        .find((s) => s.endsWith(".tex") && path.isAbsolute(s));
+  const initialized = send("init", {
+    home,
+    git,
+    script,
+    test,
+    initial,
+    version: appVersion,
+    preferences,
   });
   ipcMain.handle("rm:action", async (event, { action, data }) => {
     if (
@@ -270,13 +300,8 @@ async function launch() {
         return { ok: false, error: "正在下载更新，请稍候。" };
       downloadingUpdate = true;
       try {
-        const candidate: UpdateCheckResult =
-          data?.result && Array.isArray(data.result.assets)
-            ? data.result
-            : lastUpdate && Array.isArray(lastUpdate.assets) && lastUpdate.assets.length
-              ? lastUpdate
-              : await checkForUpdate(appVersion);
-        lastUpdate = candidate;
+        const candidate = lastUpdate ?? (await checkForUpdate(appVersion));
+        if (!candidate.updateAvailable) throw Error("请先检查可用更新。");
         const downloaded = await downloadUpdateAsset(candidate, {
           downloadsDir: app.getPath("downloads"),
           currentVersion: appVersion,
@@ -302,23 +327,11 @@ async function launch() {
     if (action === "theme:set") {
       return { ok: true, value: setThemePreference(data?.preference) };
     }
-    return send(action, data);
+    const ready = await initialized;
+    return ready.ok ? send(action, data) : ready;
   });
-  const initial = test
-    ? process.env.REVISEMASTER_TEST_PROJECT
-    : process.argv
-        .slice(app.isPackaged ? 1 : 2)
-        .find((s) => s.endsWith(".tex") && path.isAbsolute(s));
-  const start = await send("init", {
-    home,
-    git,
-    script,
-    test,
-    initial,
-    version: appVersion,
-  });
+  const [start] = await Promise.all([initialized, win.loadURL(url)]);
   if (!start.ok) throw Error(start.error);
-  await win.loadURL(url);
   showWindow = attachTray(
     win,
     icon,
@@ -338,7 +351,8 @@ async function launch() {
         win.webContents.send("rm:state", { checkUpdate: true });
     },
   );
-  win.show();
+  if (test) win.showInactive();
+  else win.show();
   if (!test) {
     // Run a silent, offline-safe update check shortly after launch.
     const updateTimer = setTimeout(() => {

@@ -127,6 +127,7 @@ test("Original-chat helper reads frozen files, sends proposals and receives acce
   const queued = await ui("send");
   const { job } = await cli("wait", "--timeout", "2");
   assert.equal(job.id, queued);
+  assert.ok(job.queuedAt > 0 && job.claimedAt >= job.queuedAt);
   assert.equal(job.notes[0].id, note);
   assert.deepEqual(job.notes[0].anchors[0], {
     ...mark,
@@ -145,11 +146,29 @@ test("Original-chat helper reads frozen files, sends proposals and receives acce
     "main.tex",
   );
   assert.equal(frozen.content, s.original);
+  await request("read", { snapshot: job.snapshot, path: "main.tex" });
+  await cli("progress", "--job", queued, "--stage", "drafting");
+  assert.deepEqual((await ui("list")).jobs[0].progress, {
+    id: queued,
+    files: 2,
+    read: 1,
+    latest: "main.tex",
+    stage: "drafting",
+  });
+  await assert.rejects(request("progress", { jobId: queued, stage: "custom" }));
+  await assert.rejects(
+    request("progress", { jobId: queued, stage: "checking" }, "other"),
+  );
+  await request("progress", { jobId: queued, stage: "checking" });
+  assert.equal((await ui("list")).jobs[0].progress.stage, "checking");
   const file = path.join(dir, "variants.json");
   const response = { notes: [{ noteId: note, variants }] };
   fs.writeFileSync(file, JSON.stringify(response));
   await cli("propose", "--job", queued, "--file", file);
   await request("propose", { jobId: queued, response });
+  await assert.rejects(
+    request("progress", { jobId: queued, stage: "drafting" }),
+  );
   await assert.rejects(request("propose", { jobId: queued, response: {} }));
   const selection = { id: note, index: 0, after: ["Authored.", "Summary."] };
   const preview = await ui("trial", selection);
@@ -233,6 +252,38 @@ test("All client labels, authorization, explicit retries, long polling and resta
   });
   assert.ok((await ui("list")).notes.every((n: any) => n.status === "ready"));
 });
+test("Submitting a new or edited draft queues the entire batch atomically", async (t) => {
+  const s = await sandbox();
+  t.after(s.close);
+  const { ui, request } = s;
+  await request("connect", { client: "other" });
+  const id = await ui("add", { text: "one", anchors: [] });
+  await assert.rejects(ui("send", { draft: { id, text: "  ", anchors: [] } }));
+  assert.equal((await ui("list")).notes[0].status, "draft");
+  const added = await ui("send", { draft: { text: "two", anchors: [] } });
+  const { job } = await request("wait");
+  assert.deepEqual(
+    job.notes.map((n: any) => n.id),
+    [id, added],
+  );
+  await request("read", { snapshot: job.snapshot, path: "main.tex" });
+  await ui("retry", { id: job.id });
+  await assert.rejects(
+    request("progress", { jobId: job.id, stage: "drafting" }),
+  );
+  const retry = (await request("wait")).job;
+  assert.equal((await ui("list")).jobs[0].progress, undefined);
+  await request("fail", { jobId: retry.id, error: "paused" });
+  const last = await ui("add", { text: "draft", anchors: [] });
+  assert.equal(
+    await ui("send", { draft: { id: last, text: "edited", anchors: [] } }),
+    last,
+  );
+  const next = (await request("wait")).job;
+  assert.equal(next.notes.length, 1);
+  assert.equal(next.notes[0].text, "edited");
+});
+
 test("Selection ambiguity requires approval of the actual edited line; linked conflicts do not write", async (t) => {
   const s = await sandbox();
   t.after(s.close);
@@ -277,6 +328,70 @@ test("Selection ambiguity requires approval of the actual edited line; linked co
     p.read("main.tex").toString().endsWith("Repeated.\r\nNew text.\r\n"),
   );
 });
+test("Linked patches preserve adjacent spans, CRLF and line-specific matches", async (t) => {
+  const s = await sandbox();
+  t.after(s.close);
+  const { p, main } = s;
+  const content = Array.from(
+    { length: 240 },
+    () => "Alpha beta. Alpha gamma.\r\n",
+  ).join("");
+  fs.writeFileSync(main, content);
+  const id = p.snapshot("many edits");
+  const variant = (edits: Variant["edits"]) => ({
+    title: "many",
+    reason: "test",
+    edits,
+  });
+  const edits = Array.from({ length: 200 }, (_, i) => ({
+    path: "main.tex",
+    line: 200 - i,
+    before: "Alpha beta.",
+    after: "Short.",
+  }));
+  const [result] = changes(p, id, variant(edits), false);
+  assert.equal(
+    result.after?.toString(),
+    "Short. Alpha gamma.\r\n".repeat(200) +
+      "Alpha beta. Alpha gamma.\r\n".repeat(40),
+  );
+  const part = (before: string, line: number) => ({
+    path: "main.tex",
+    line,
+    before,
+    after: "X",
+  });
+  assert.ok(
+    changes(
+      p,
+      id,
+      variant([part("Alpha beta.", 2), part(" Alpha gamma.", 2)]),
+      true,
+    )[0]
+      .after?.toString()
+      .includes("XX\r\n"),
+  );
+  assert.throws(
+    () => changes(p, id, variant([part("Alpha", 1)]), false),
+    /重复/,
+  );
+  assert.throws(
+    () => changes(p, id, variant([part("gamma", 242)]), false),
+    /行号/,
+  );
+  assert.throws(
+    () =>
+      changes(
+        p,
+        id,
+        variant([part("Alpha beta.", 1), part("beta.", 1)]),
+        false,
+      ),
+    /重叠/,
+  );
+  assert.equal(fs.readFileSync(main, "utf8"), content);
+});
+
 test("Project proposals can create and rename text files, but reject ambiguous or unsafe replacements", async (t) => {
   const s = await sandbox();
   t.after(s.close);

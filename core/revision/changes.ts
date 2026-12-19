@@ -31,12 +31,21 @@ export type Note = {
   error?: string;
   followUp?: Variant;
 };
+export type JobProgress = {
+  id: string;
+  files?: number;
+  read: number;
+  latest?: string;
+  stage?: "drafting" | "checking";
+};
 export type Job = {
   id: string;
   snapshot: string;
   kind: "revision" | "decisions";
   notes: Note[];
   status: "queued" | "processing" | "completed" | "failed";
+  queuedAt?: number;
+  claimedAt?: number;
   owner?: string;
   received?: string;
   error?: string;
@@ -72,21 +81,30 @@ export const allowed = (file: string) =>
 export const decode = (data: Buffer) =>
   new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
 const lines = (text: string) => text.replace(/\r\n?/g, "\n");
-function locate(source: string, before: string, line?: number) {
-  if (!before) throw Error("请提供非空的原文作为替换依据。");
-  const start = line
-    ? source
-        .split("\n")
-        .slice(0, line - 1)
-        .join("\n").length + (line > 1 ? 1 : 0)
-    : 0;
-  const at = source.indexOf(before, start);
-  if (at < 0 || (line && source.slice(0, at).split("\n").length !== line))
-    throw Error("原文已变化或行号不匹配，请重新提交。");
-  const next = source.indexOf(before, at + 1);
-  if (next >= 0 && (!line || source.slice(0, next).split("\n").length === line))
-    throw Error("原文在文件中重复出现，请指出行号或扩大上下文。");
-  return at;
+// Index line boundaries once per file, even for a large linked change.
+function matcher(source: string) {
+  const starts = [0];
+  for (let i = source.indexOf("\n"); i >= 0; i = source.indexOf("\n", i + 1))
+    starts.push(i + 1);
+  return (before: string, line?: number) => {
+    if (!before) throw Error("请提供非空的原文作为替换依据。");
+    const start = line ? starts[line - 1] : 0;
+    const end = line ? (starts[line] ?? Infinity) : Infinity;
+    const at = start === undefined ? -1 : source.indexOf(before, start);
+    if (at < 0 || at >= end)
+      throw Error("原文已变化或行号不匹配，请重新提交。");
+    const next = source.indexOf(before, at + 1);
+    if (next >= 0 && next < end)
+      throw Error("原文在文件中重复出现，请指出行号或扩大上下文。");
+    let lo = 0,
+      hi = starts.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (starts[mid] <= at) lo = mid + 1;
+      else hi = mid;
+    }
+    return { at, line: lo };
+  };
 }
 export function matchesLocation(edit: Edit, location: Anchor) {
   if (
@@ -133,6 +151,7 @@ export function changes(
     variant.edits.length > 200
   )
     throw Error("方案需包含标题、理由及具体修改。");
+  const readOriginal = project.snapshotReader(snapshot);
   const base = new Set(project.paths(snapshot)),
     current = live ? new Set(project.files()) : base;
   const reserved = new Set(
@@ -176,11 +195,13 @@ export function changes(
     }
     if (!base.has(path) || !current.has(path))
       throw Error("目标文件不存在：" + path);
-    const original = project.blob(snapshot, path),
+    const original = readOriginal(path),
       before = live ? project.read(path) : original;
-    const baseText = lines(decode(original)),
-      text = decode(before),
+    const text = decode(before),
       now = lines(text);
+    const baseText = original === before ? now : lines(decode(original));
+    const locateBase = matcher(baseText);
+    const relocate = baseText !== now ? matcher(now) : null;
     const renames = parts.filter((e) => e.renameTo !== undefined);
     if (renames.length > 1) throw Error("同一文件不能多次重命名。");
     const rename = renames[0]?.renameTo;
@@ -188,24 +209,26 @@ export function changes(
     const patches = parts
       .map((e) => {
         const old = lines(e.before!);
-        const originalAt = locate(baseText, old, e.line);
-        if (!live) e.line = baseText.slice(0, originalAt).split("\n").length;
-        let at = originalAt;
-        if (baseText !== now) {
-          // A formerly repeated span cannot be relocated safely from its text alone.
-          locate(baseText, old);
-          at = locate(now, old);
+        const match = locateBase(old, e.line);
+        if (!live) e.line = match.line;
+        let at = match.at;
+        if (relocate) {
+          // Relocate only a span that is unique in both versions.
+          if (e.line) locateBase(old);
+          at = relocate(old).at;
         }
         return { at, end: at + old.length, insert: lines(e.after) };
       })
-      .sort((a, b) => b.at - a.at);
-    let body = now,
-      bound = Infinity;
+      .sort((a, b) => a.at - b.at);
+    let cursor = 0;
+    const chunks: string[] = [];
     for (const { at, end, insert } of patches) {
-      if (end > bound) throw Error("关联修改范围重叠。");
-      body = body.slice(0, at) + insert + body.slice(end);
-      bound = at;
+      if (at < cursor) throw Error("关联修改范围重叠。");
+      chunks.push(now.slice(cursor, at), insert);
+      cursor = end;
     }
+    chunks.push(now.slice(cursor));
+    const body = chunks.join("");
     const after = Buffer.from(
       text.includes("\r\n") ? body.replace(/\n/g, "\r\n") : body,
     );
@@ -222,11 +245,13 @@ export function changes(
 export function reverse(p: Project, note: Note): Change[] {
   if (!note.undo) throw Error("此决定无法撤销。");
   const { pre, post, files } = note.undo;
+  const readOld = p.snapshotReader(pre),
+    readPost = p.snapshotReader(post);
   const old = new Set(p.paths(pre)),
     recent = new Set(p.paths(post)),
     live = new Set(p.files());
   return files.map((path) => {
-    const expected = recent.has(path) ? p.blob(post, path) : null;
+    const expected = recent.has(path) ? readPost(path) : null;
     if (
       live.has(path) !== Boolean(expected) ||
       (expected && !p.read(path).equals(expected))
@@ -235,7 +260,7 @@ export function reverse(p: Project, note: Note): Change[] {
     return {
       path,
       before: expected,
-      after: old.has(path) ? p.blob(pre, path) : null,
+      after: old.has(path) ? readOld(path) : null,
     };
   });
 }

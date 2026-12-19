@@ -101,11 +101,8 @@ async function main() {
     w.on("console", (msg) => {
       if (msg.type() === "error") console.error(msg.text().slice(0, 250));
     });
-    await app.evaluate(({ dialog, BrowserWindow }) => {
+    await app.evaluate(({ dialog }) => {
       dialog.showMessageBox = async () => ({ response: 0 });
-      const win = BrowserWindow.getAllWindows()[0];
-      win.show();
-      win.focus();
     });
     const shot = async (name) => {
       await w.evaluate(async () => {
@@ -243,6 +240,10 @@ async function main() {
     const query = w.getByLabel("查找文本");
     await query.fill("compare");
     await w.locator(".result").first().waitFor();
+    assert.equal(
+      await w.locator(".result mark").first().innerText(),
+      "compare",
+    );
     const toggleNav = w.getByTitle("切换导航");
     await toggleNav.click();
     await toggleNav.click();
@@ -373,6 +374,14 @@ async function main() {
     await cli("wait", "--out", out, "--timeout", "5");
     const task = JSON.parse(fs.readFileSync(out)),
       job = task.job || task;
+    await w.getByText("原聊天已领取").waitFor();
+    await cli("inspect", "--job", job.id);
+    await cli("read", "--snapshot", job.snapshot, "--path", "main.tex");
+    await w.getByText("已读 1 个文件").waitFor();
+    await cli("progress", "--job", job.id, "--stage", "drafting");
+    await w.getByText("正在起草方案").waitFor();
+    await w.getByText(/最近读取|已读 1 个文件 · main.tex/).waitFor();
+    await shot("review-progress");
     const variants = ["突出评价方法", "概括比较对象", "说明网格设置"].map(
       (title, i) => ({
         title,
@@ -402,6 +411,25 @@ async function main() {
     );
     await cli("propose", "--job", job.id, "--file", file);
     await w.locator(".rr-options").waitFor();
+    await w.getByText("本次批注").waitFor();
+    assert.equal(
+      await w
+        .locator(".rr-quote p")
+        .first()
+        .evaluate((el) => getComputedStyle(el).textAlign),
+      "justify",
+    );
+    await shot("review-ready");
+    const widthBefore = await w
+      .locator(".rm-review")
+      .evaluate((el) => el.clientWidth);
+    await w.getByTitle("加宽修订栏").click();
+    assert.ok(
+      (await w.locator(".rm-review").evaluate((el) => el.clientWidth)) >
+        widthBefore,
+    );
+    await shot("review-wide");
+    await w.getByTitle("还原宽度").click();
     await button("对照原文").click();
     await w
       .getByLabel("编辑方案 1", { exact: true })
@@ -493,6 +521,37 @@ async function main() {
       .waitFor();
     await shot("history-tex");
     await w.keyboard.press("Escape");
+    await w.getByTitle("新建批注").click();
+    await w.getByLabel("修订要求").fill("核对术语。");
+    await button("添加并发送 1").waitFor();
+    await w.keyboard.press("Control+Shift+Enter");
+    await w.getByText("等待原聊天领取").waitFor();
+    const follow = await cli("wait", "--timeout", "5");
+    assert.equal(follow.job.notes[0].text, "核对术语。");
+    await cli("fail", "--job", follow.job.id, "--error", "测试中断");
+    await w.getByText("测试中断").waitFor();
+    await button("重试整批").click();
+    await w.getByText("等待原聊天领取").waitFor();
+    await w.keyboard.press("Control+k");
+    const jump = w.getByRole("combobox", { name: "快速查找" });
+    await jump.waitFor();
+    assert.ok(await jump.evaluate((el) => el === document.activeElement));
+    await jump.fill("项目文献");
+    await w.keyboard.press("Enter");
+    await w.getByRole("dialog", { name: /文献/ }).waitFor();
+    await w.keyboard.press("Escape");
+    await button("快速跳转").click();
+    await jump.fill("main.tex");
+    assert.equal(
+      await w.locator("#jump-list [aria-selected=true] span").innerText(),
+      "main.tex",
+    );
+    await shot("quick-jump");
+    await w.keyboard.press("Escape");
+    await w.keyboard.press("Control+Shift+f");
+    await query.fill("spacing");
+    await w.locator(".result").filter({ hasText: "spacing" }).first().click();
+    await w.locator(".cm-selectionBackground, .cm-content").first().waitFor();
     assert.deepEqual(errors, []);
     console.log("UI revision round trip OK", root);
   } catch (e) {

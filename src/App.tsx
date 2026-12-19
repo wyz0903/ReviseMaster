@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
   useEffectEvent,
   useRef,
@@ -21,6 +23,7 @@ import {
   FolderOpen,
   ArrowUpRight,
   Settings2,
+  Search,
   History as Clock,
   MessagesSquare,
   PackageOpen,
@@ -52,24 +55,33 @@ import type {
   UpdateDownloadResult,
 } from "../contracts/workspace";
 import { editable, tex } from "../contracts/files";
-import Reader, { type PdfJump } from "./reader/Reader";
-import Review from "./review/Review";
-import History from "./history/History";
-import Environment from "./diagnostics/Environment";
-import Source, { type EditorHandle, type Cursor } from "./editor/Source";
+import type { PdfJump } from "./reader/Reader";
+import type { EditorHandle, Cursor } from "./editor/Source";
 import {
   Modal,
   Field,
   Navigator,
+  QuickJump,
   Bibliography,
   Delivery,
 } from "./workspace/Panels";
+const Reader = lazy(() => import("./reader/Reader"));
+const Source = lazy(() => import("./editor/Source"));
+const Review = lazy(() => import("./review/Review"));
+const History = lazy(() => import("./history/History"));
+const Environment = lazy(() => import("./diagnostics/Environment"));
+const loading = (
+  <div className="pane-loading" role="status">
+    正在加载…
+  </div>
+);
+
 declare global {
   interface Window {
     reviseMaster: {
       invoke: (a: string, d: any) => Promise<Response>;
       checkUpdate: () => Promise<Response>;
-      downloadUpdate: (d?: any) => Promise<Response>;
+      downloadUpdate: () => Promise<Response>;
       openReleasePage: (url?: string) => Promise<Response>;
       getTheme?: () => Promise<Response>;
       setTheme?: (preference: "system" | "light" | "dark") => Promise<Response>;
@@ -180,14 +192,26 @@ export default function App() {
       error(e);
     }
   }, []);
-  const call: Call = useCallback(async (action, data = {}) => {
-    if (flushFirst.test(action)) await editor.current?.flush();
-    return request(action, { ...data, projectId: projectId.current });
+  const flush = useCallback(async () => {
+    const target = editor.current;
+    if (!target) return;
+    await target.flush();
+    if (target.hasPendingEdits())
+      throw Error("保存期间源码有新改动，请确认后重试。");
   }, []);
+  const call: Call = useCallback(
+    async (action, data = {}) => {
+      const id = projectId.current;
+      if (flushFirst.test(action)) await flush();
+      if (id !== projectId.current) throw Error("项目已切换，操作已取消。");
+      return request(action, { ...data, projectId: id });
+    },
+    [flush],
+  );
   const run = (action: string, data?: any) => call(action, data).catch(error);
   const modal = (s: string) =>
     void (async () => {
-      await editor.current?.flush();
+      await flush();
       if (s === "guide") Guide(await call("guide"));
       P(s);
     })().catch(error);
@@ -216,15 +240,11 @@ export default function App() {
     if (!updateInfo) return;
     setUpdateBusy("downloading");
     try {
-      const res = await bridge.downloadUpdate({ result: updateInfo });
+      const res = await bridge.downloadUpdate();
       if (!res.ok) throw Error(res.error);
       const saved = res.value as UpdateDownloadResult;
       setUpdateDownload(saved);
-      report(
-        saved.verified
-          ? "新版安装包已下载并通过 SHA-256 校验，已在文件夹中显示。"
-          : "新版安装包已下载，已在文件夹中显示。",
-      );
+      report("新版安装包已下载并通过 SHA-256 校验，已在文件夹中显示。");
     } catch (e) {
       error(e);
     } finally {
@@ -254,6 +274,12 @@ export default function App() {
     }
     if (!e.ctrlKey) return;
     const key = e.key.toLowerCase();
+    if (key === "k" && !e.shiftKey && state) {
+      e.preventDefault();
+      e.stopPropagation();
+      modal("jump");
+      return;
+    }
     if (key === "n" && !e.shiftKey) {
       e.preventDefault();
       modal("new");
@@ -286,6 +312,7 @@ export default function App() {
   });
   useEffect(() => {
     const unsub = bridge.subscribe((event) => {
+      if (event.reviewProgress) return;
       if (event.error) report(event.error);
       if (event.message) report(event.message);
       if (event.diagnostics) D(true);
@@ -314,11 +341,7 @@ export default function App() {
     });
     const off = bridge.onClosing(async () => {
       try {
-        await editor.current?.flush();
-        if (editor.current?.hasPendingEdits()) {
-          report("保存期间源码有新改动，请确认后再关闭。");
-          return false;
-        }
+        await flush();
         return true;
       } catch (e) {
         error(e);
@@ -349,13 +372,14 @@ export default function App() {
     }
     void call("pdf", { id: p.buildId })
       .then((bytes) => {
-        if (!dead && bytes) B(new Uint8Array(bytes));
+        if (!dead && bytes)
+          B(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
       })
       .catch(error);
     return () => {
       dead = true;
     };
-  }, [p?.buildId]);
+  }, [p?.id, p?.buildId]);
   useEffect(() => {
     if (!preview?.src) return;
     const url = preview.src;
@@ -390,8 +414,7 @@ export default function App() {
     else void run("reveal", pos);
   }
   const hideCode = () =>
-    void editor.current
-      ?.flush()
+    void flush()
       .then(() => {
         C(undefined);
         L(true);
@@ -426,7 +449,7 @@ export default function App() {
   }
   function onPage(n: number, total: number) {
     G({ n, total });
-    if (n !== p?.page) void run("page", { page: n });
+    void run("page", { page: n });
   }
   const enter = (kind: string) => run("new", { kind });
   const newMenu = (
@@ -686,6 +709,17 @@ export default function App() {
         )}
         {!p && <div className="spacer" />}
         <button
+          title="快速跳转  Ctrl + K"
+          aria-label="快速跳转"
+          className="jump-trigger"
+          aria-keyshortcuts="Control+k"
+          disabled={!state}
+          onClick={() => modal("jump")}
+        >
+          <Search />
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button
           className={updateInfo?.updateAvailable ? "update-ready" : undefined}
           title={
             updateInfo?.updateAvailable && updateInfo.latestVersion
@@ -850,33 +884,39 @@ export default function App() {
             <section className="center">
               <div className="panes">
                 {code && (
-                  <Source
-                    ref={editor}
-                    p={p}
-                    call={call}
-                    target={code}
-                    locate={locate}
-                    close={hideCode}
-                    note={annotate}
-                    forward={(pos) => void navigate(pos, "source").catch(error)}
-                    pin={pin}
-                    toggle={() => Pin(!pin)}
-                    find={find}
-                    report={report}
-                    saveState={W}
-                  />
+                  <Suspense fallback={loading}>
+                    <Source
+                      ref={editor}
+                      p={p}
+                      call={call}
+                      target={code}
+                      locate={locate}
+                      close={hideCode}
+                      note={annotate}
+                      forward={(pos) =>
+                        void navigate(pos, "source").catch(error)
+                      }
+                      pin={pin}
+                      toggle={() => Pin(!pin)}
+                      find={find}
+                      report={report}
+                      saveState={W}
+                    />
+                  </Suspense>
                 )}
                 {pdf ? (
-                  <Reader
-                    pdf={pdf}
-                    outline={p.index.outline}
-                    onChapter={A}
-                    onSelect={(x) => void selection(x).catch(error)}
-                    onEdit={(x) => void selection(x, true).catch(error)}
-                    jump={jump}
-                    initialPage={p.page}
-                    onPage={onPage}
-                  />
+                  <Suspense fallback={loading}>
+                    <Reader
+                      pdf={pdf}
+                      outline={p.index.outline}
+                      onChapter={A}
+                      onSelect={(x) => void selection(x).catch(error)}
+                      onEdit={(x) => void selection(x, true).catch(error)}
+                      jump={jump}
+                      initialPage={p.page}
+                      onPage={onPage}
+                    />
+                  </Suspense>
                 ) : (
                   <div className="no-pdf">
                     <section>
@@ -976,17 +1016,20 @@ export default function App() {
               )}
             </section>
             <div className="inspector" hidden={!review}>
-              <Review
-                key={p.id}
-                project={p}
-                anchor={anchor}
-                call={call}
-                refresh={refresh}
-                onLocate={(x) => {
-                  if (x.page) J({ ...x, origin: "annotation" });
-                  else if (x.file) locate({ file: x.file, line: x.line });
-                }}
-              />
+              <Suspense fallback={loading}>
+                <Review
+                  key={p.id}
+                  connection={state!.agent}
+                  allowed={p.agentAllowed}
+                  openAgent={() => modal("agent")}
+                  anchor={anchor}
+                  call={call}
+                  onLocate={(x) => {
+                    if (x.page) J({ ...x, origin: "annotation" });
+                    else if (x.file) locate({ file: x.file, line: x.line });
+                  }}
+                />
+              </Suspense>
             </div>
           </main>
           <footer className="status">
@@ -1023,21 +1066,36 @@ export default function App() {
           </footer>
         </>
       )}
-      {panel === "history" && p && (
-        <History
-          call={call}
-          refresh={refresh}
-          files={p.files}
-          trusted={p.trusted}
-          onClose={close}
-          onPdf={(bytes) =>
-            V({ name: "历史 PDF", bytes: new Uint8Array(bytes) })
-          }
+      {panel === "jump" && state && (
+        <QuickJump
+          project={p}
+          recent={state.recent}
+          locate={locate}
+          choose={chapter}
+          open={(path) => run("open", { path })}
+          command={modal}
+          close={close}
         />
+      )}
+      {panel === "history" && p && (
+        <Suspense fallback={loading}>
+          <History
+            call={call}
+            refresh={refresh}
+            files={p.files}
+            trusted={p.trusted}
+            onClose={close}
+            onPdf={(bytes) =>
+              V({ name: "历史 PDF", bytes: new Uint8Array(bytes) })
+            }
+          />
+        </Suspense>
       )}
       {panel === "env" && (
         <Modal title="运行环境" close={close}>
-          <Environment call={call} onClose={close} />
+          <Suspense fallback={loading}>
+            <Environment call={call} onClose={close} />
+          </Suspense>
         </Modal>
       )}
       {panel === "agent" && (
@@ -1048,7 +1106,10 @@ export default function App() {
       {panel === "update" && (
         <Modal title="检查更新" close={close}>
           <Field
-            label={"当前版本 v" + (state?.version || updateInfo?.currentVersion || "1.1.0")}
+            label={
+              "当前版本 v" +
+              (state?.version || updateInfo?.currentVersion || "1.1.0")
+            }
             detail="wyz0903/ReviseMaster"
           >
             <button
@@ -1087,11 +1148,7 @@ export default function App() {
           )}
           {updateDownload && (
             <Field
-              label={
-                updateDownload.verified
-                  ? "已下载并通过 SHA-256 校验"
-                  : "已下载新版安装包"
-              }
+              label="已下载并通过 SHA-256 校验"
               detail={
                 updateDownload.filePath +
                 "\nSHA-256: " +
@@ -1103,9 +1160,7 @@ export default function App() {
           <div className="actions">
             <button
               onClick={() =>
-                void bridge
-                  .openReleasePage(updateInfo?.releaseUrl)
-                  .catch(error)
+                void bridge.openReleasePage(updateInfo?.releaseUrl).catch(error)
               }
             >
               查看发布页
@@ -1117,7 +1172,9 @@ export default function App() {
                   disabled={updateBusy !== ""}
                   onClick={() => void downloadUpdate()}
                 >
-                  {updateBusy === "downloading" ? "正在下载…" : "下载新版安装包"}
+                  {updateBusy === "downloading"
+                    ? "正在下载…"
+                    : "下载新版安装包"}
                 </button>
               )}
           </div>
@@ -1303,11 +1360,13 @@ export default function App() {
             {preview.src ? (
               <img src={preview.src} />
             ) : (
-              <Reader
-                pdf={preview.bytes}
-                onSelect={() => {}}
-                onEdit={() => {}}
-              />
+              <Suspense fallback={loading}>
+                <Reader
+                  pdf={preview.bytes}
+                  onSelect={() => {}}
+                  onEdit={() => {}}
+                />
+              </Suspense>
             )}
           </div>
         </Modal>

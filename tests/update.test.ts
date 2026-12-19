@@ -239,5 +239,17 @@ test("parseSha256Sums and downloadUpdateAsset verify SHA-256 and reject tampered
     }),
     /SHA-256/,
   );
+  const options = { downloadsDir: badDir, currentVersion: "1.0.3", allowInsecureForTest: true };
+  activeSums = "";
+  await assert.rejects(downloadUpdateAsset(updateResult, options), /SHA-256/);
+  activeSums = sumsText;
+  const asset = updateResult.assets[0];
+  asset.size = payload.length - 1;
+  await assert.rejects(downloadUpdateAsset(updateResult, options), /大小/);
+  asset.size = payload.length + 1;
+  await assert.rejects(downloadUpdateAsset(updateResult, options), /不完整/);
   assert.deepEqual(fs.readdirSync(badDir), []);
+  asset.size = payload.length;
+  asset.downloadUrl = "https://github.com/other/repo/releases/download/v1/setup.exe";
+  await assert.rejects(downloadUpdateAsset(updateResult, { ...options, allowInsecureForTest: false }), /不受信任/);
 });

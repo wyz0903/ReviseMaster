@@ -2,6 +2,43 @@ import test from "node:test";
 import { strict as assert } from "node:assert";
 import { locate } from "../core/mapping/locate.ts";
 
+import { index, search } from "../core/indexer.ts";
+
+test("Search pages keep line numbers and show matches beyond a long prefix", () => {
+  const body = Array.from(
+    { length: 702 },
+    (_, i) => "样本".repeat(800) + "target " + i,
+  ).join("\r\n");
+  const result = search(["x.tex"], () => body, "target", 600);
+  assert.equal(result.total, 702);
+  assert.equal(result.hits.length, 100);
+  assert.equal(result.hits[0].line, 601);
+  assert.match(result.hits[0].quote, /target 600/);
+  assert.ok(result.hits[0].quote.length < 250);
+  assert.equal(search(["x.tex"], () => body, "target", 700).hits.length, 2);
+});
+test("Indexing skips unrelated data and finds nested graphics and bibliography", () => {
+  const sources: Record<string, string> = {
+    "paper/main.tex":
+      "\\documentclass{article}\n\\input{intro}\n\\includegraphics{img/plot}\n\\bibliography{refs}",
+    "paper/intro.tex": "\\section{Introduction}\\cite{mykey}",
+    "paper/refs.BIB": "@article{mykey,title={Example}}",
+  };
+  const reads: string[] = [];
+  const ix = index(
+    [...Object.keys(sources), "paper/img/plot.png", "huge.csv"],
+    (file) => {
+      reads.push(file);
+      return sources[file];
+    },
+  );
+  assert.ok(!reads.includes("huge.csv"));
+  assert.equal(ix.refs[0].key, "mykey");
+  assert.equal(ix.outline[0].quote, "Introduction");
+  assert.deepEqual(ix.unused, []);
+  assert.deepEqual(ix.missing, []);
+});
+
 const project: Record<string, string> = {
   "macros.sty": "\\newcommand{\\method}{\\textbf{Ours}}",
   "first.tex":

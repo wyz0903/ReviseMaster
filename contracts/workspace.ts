@@ -88,6 +88,7 @@ export type State = {
     waiting: boolean;
     lastSeen?: number;
     pending: number;
+    revision: number;
     version: number;
   };
   script: string;

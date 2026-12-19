@@ -35,18 +35,23 @@ export function index(
     duplicates: [],
     textFiles: files.filter(editable),
   };
+  const known = new Map(files.map((file) => [file.toLowerCase(), file]));
   const sources = new Map<string, string>(),
     used = new Set<string>(),
     seen = new Set<string>();
   for (const file of r.textFiles) {
+    if (!tex(file) && !/\.bib$/i.test(file)) continue;
     let s: string;
     try {
       s = read(file);
     } catch {
       continue;
     }
-    if (file.endsWith(".bib")) r.refs.push(...references(file, s));
-    if (tex(file) && /^[^%\n]*\\documentclass\b/m.test(s)) r.entries.push(file);
+    if (/\.bib$/i.test(file)) {
+      r.refs.push(...references(file, s));
+      continue;
+    }
+    if (/^[^%\n]*\\documentclass\b/m.test(s)) r.entries.push(file);
     sources.set(file, s);
   }
   const root =
@@ -61,6 +66,7 @@ export function index(
     seen.add(file);
     const s = sources.get(file) || "";
     const rows = s.split(/\r?\n/);
+    const paths = new Set([dirname, path.posix.dirname(file), ""]);
     for (const [offset, raw] of rows.entries()) {
       const line = offset + 1,
         str = raw.split(/(?<!\\)%/)[0];
@@ -96,15 +102,18 @@ export function index(
                 : k === "input" || k === "include"
                   ? ["", ".tex"]
                   : ["", ".bib"];
-            const found =
-              [dirname, path.posix.dirname(file), ""]
-                .flatMap((base) =>
-                  suffix.map((ext) => path.posix.join(base, name + ext)),
-                )
-                .find((f) => files.includes(f)) ||
-              files.find((f) =>
-                suffix.some((ext) => f.endsWith("/" + name + ext)),
-              );
+            let found: string | undefined;
+            for (const base of paths) {
+              const prefix = path.posix.join(base, name);
+              for (const ext of suffix) {
+                found = known.get((prefix + ext).toLowerCase());
+                if (found) break;
+              }
+              if (found) break;
+            }
+            found ??= files.find((f) =>
+              suffix.some((ext) => f.endsWith("/" + name + ext)),
+            );
             if (!found) r.missing.push(file + ":" + line + " · " + name);
             else {
               used.add(found);
@@ -136,19 +145,31 @@ export function search(
   files: string[],
   read: (f: string) => string,
   q: string,
-): Location[] {
-  if (!q) return [];
+  offset = 0,
+  limit = 100,
+) {
   const hits: Location[] = [];
-  for (const file of files.filter(editable)) {
-    let lines: string[];
-    try {
-      lines = read(file).split(/\r?\n/);
-    } catch {
-      continue;
+  let total = 0;
+  if (q)
+    for (const file of files.filter(editable)) {
+      let source: string;
+      try {
+        source = read(file);
+      } catch {
+        continue;
+      }
+      if (!source.includes(q)) continue;
+      for (const [i, line] of source.split(/\r?\n/).entries()) {
+        const at = line.indexOf(q);
+        if (at < 0 || total++ < offset || hits.length >= limit) continue;
+        const start = Math.max(0, at - 80);
+        const quote =
+          (start ? "…" : "") +
+          line.slice(start, start + 240) +
+          (line.length > start + 240 ? "…" : "");
+        hits.push({ file, line: i + 1, quote });
+      }
     }
-    for (const [i, quote] of lines.entries())
-      if (quote.includes(q)) hits.push({ file, line: i + 1, quote });
-  }
-  return hits;
+  return { hits, total };
 }
 export { locate } from "./mapping/locate.ts";

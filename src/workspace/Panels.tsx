@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ChevronRight,
   FileCode2,
@@ -82,6 +82,154 @@ type Props = {
   locate: (pos: Cursor) => void;
   report: (msg: string) => void;
 };
+export function QuickJump({
+  project,
+  recent,
+  locate,
+  choose,
+  open,
+  close,
+  command,
+}: {
+  project?: Workspace | null;
+  recent: string[];
+  locate: Props["locate"];
+  choose: (index: number) => void;
+  open: (path: string) => void;
+  close: () => void;
+  command: (name: string) => void;
+}) {
+  const [query, input] = useState("");
+  const [row, select] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    box.current?.focus();
+  }, []);
+  const normalize = (s: string) => s.normalize("NFKC").toLowerCase();
+  const actions = useMemo(() => {
+    const items: {
+      title: string;
+      detail: string;
+      key: string;
+      name: string;
+      run: () => void;
+    }[] = [];
+    function add(title: string, detail: string, run: () => void) {
+      items.push({
+        title,
+        detail,
+        name: normalize(title),
+        key: normalize(title + " " + detail),
+        run,
+      });
+    }
+    if (project) {
+      project.index.outline.forEach((l, i) =>
+        add(l.quote, l.file + " · " + l.line, () => choose(i)),
+      );
+      for (const file of project.files)
+        add(file.split("/").at(-1)!, file, () => locate({ file }));
+    } else
+      for (const folder of recent)
+        add(folder.split(/[\\/]/).at(-1)!, folder, () => open(folder));
+    const panels = project
+      ? {
+          history: "版本历史",
+          bib: "项目文献",
+          settings: "编译设置",
+          export: "导出与交付",
+        }
+      : { new: "新建项目" };
+    for (const [id, title] of Object.entries({
+      ...panels,
+      agent: "原聊天连接",
+      env: "TeX 环境",
+      guide: "使用帮助",
+    }))
+      add(title, "命令", () => command(id));
+    return items;
+  }, [project, recent, choose, open, locate, command]);
+  const term = normalize(query.trim());
+  const words = term.split(/\s+/);
+  const rows = term
+    ? actions
+        .filter((a) => words.every((w) => a.key.includes(w)))
+        .map((a) => ({
+          ...a,
+          score:
+            a.name === term
+              ? 0
+              : a.name.startsWith(term)
+                ? 1
+                : a.name.includes(term)
+                  ? 2
+                  : 3,
+        }))
+        .sort((a, b) => a.score - b.score)
+        .slice(0, 80)
+    : actions.slice(0, 80);
+  const active = Math.min(row, rows.length - 1);
+  const go = (i: number) => {
+    if (rows[i]) {
+      close();
+      rows[i].run();
+    }
+  };
+  useEffect(() => {
+    list.current?.children[active]?.scrollIntoView({ block: "nearest" });
+  }, [active, query]);
+  return (
+    <Modal title="快速跳转" close={close}>
+      <input
+        ref={box}
+        role="combobox"
+        aria-label="快速查找"
+        aria-expanded="true"
+        aria-controls="jump-list"
+        aria-activedescendant={active >= 0 ? "jump-" + active : undefined}
+        autoFocus
+        placeholder={project ? "查找章节、文件或命令" : "查找最近项目或命令"}
+        value={query}
+        onChange={(e) => {
+          input(e.target.value);
+          select(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || !rows.length) return;
+          if (e.key === "Enter") {
+            e.preventDefault();
+            go(active);
+          }
+          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+            e.preventDefault();
+            select(
+              (active + rows.length + (e.key === "ArrowUp" ? -1 : 1)) %
+                rows.length,
+            );
+          }
+        }}
+      />
+      <div className="quick-list" role="listbox" id="jump-list" ref={list}>
+        {rows.map((a, i) => (
+          <button
+            id={"jump-" + i}
+            key={i}
+            role="option"
+            tabIndex={-1}
+            aria-selected={active === i}
+            onClick={() => go(i)}
+          >
+            <span>{a.title}</span>
+            <small>{a.detail}</small>
+          </button>
+        ))}
+        {!rows.length && <p role="status">没有匹配的项目</p>}
+      </div>
+      <small className="quick-hint">↑ ↓ 选择　Enter 打开　Esc 关闭</small>
+    </Modal>
+  );
+}
 export function Navigator({
   p,
   visible,
@@ -107,7 +255,13 @@ export function Navigator({
 }) {
   const [q, Q] = useState(query),
     [replace, R] = useState(""),
-    [found, F] = useState<Location[]>([]),
+    [offset, setOffset] = useState(0),
+    [result, setResult] = useState<{
+      hits: Location[];
+      total: number;
+      q: string;
+      offset: number;
+    }>(),
     [edit, E] = useState(""),
     [file, B] = useState(""),
     [to, T] = useState("");
@@ -122,15 +276,20 @@ export function Navigator({
   }, [mode, visible, active]);
   useEffect(() => {
     Q(query);
+    setOffset(0);
   }, [query]);
+  const found =
+    result?.q === q && result.offset === offset ? result : undefined;
   useEffect(() => {
     let dead = false;
-    if (mode === "搜索") {
+    if (visible && mode === "搜索" && q) {
       const timer = setTimeout(
         () =>
-          call("find", { q })
+          call("find", { q, offset })
             .then((r) => {
-              if (!dead) F(r);
+              if (dead) return;
+              if (offset && r.total <= offset) setOffset(0);
+              else setResult({ ...r, q, offset });
             })
             .catch(error),
         150,
@@ -140,19 +299,22 @@ export function Navigator({
         clearTimeout(timer);
       };
     }
-  }, [mode, q, p.rev]);
+  }, [visible, mode, q, offset, p.rev]);
   const open = (type: string, f = "") => {
     E(type);
     B(f);
     T(f);
   };
-  function tree(files: string[], prefix = "", level = 0): ReactNode {
-    const children = [
-      ...new Set(files.map((f) => f.slice(prefix.length).split("/")[0])),
-    ];
-    return children.map((part) => {
-      const name = prefix + part,
-        sub = files.filter((f) => f.startsWith(name + "/"));
+  function tree(files: string[], prefix = ""): ReactNode {
+    const groups = new Map<string, string[]>();
+    for (const file of files) {
+      const part = file.slice(prefix.length).split("/", 1)[0];
+      if (!groups.has(part)) groups.set(part, []);
+      if (file.length > prefix.length + part.length)
+        groups.get(part)!.push(file);
+    }
+    return Array.from(groups, ([part, sub]) => {
+      const name = prefix + part;
       const icon = tex(name) ? (
         <FileCode2 />
       ) : /\.(pdf|png|jpe?g|webp)$/i.test(name) ? (
@@ -167,7 +329,7 @@ export function Navigator({
             <Folder />
             {part}
           </summary>
-          {tree(sub, name + "/", level + 1)}
+          {tree(sub, name + "/")}
         </details>
       ) : (
         <div className="file-row" key={name}>
@@ -190,6 +352,10 @@ export function Navigator({
       );
     });
   }
+  const fileRows = useMemo(
+    () => mode === "文件" && tree(p.files),
+    [mode, p.files, p.entry, opened],
+  );
   return (
     <aside className="navigation" aria-label="论文导航" hidden={!visible}>
       <div className="nav-switch">
@@ -288,7 +454,7 @@ export function Navigator({
           {!p.index.outline.length && <p>未找到章节，打开文件查看源码。</p>}
         </div>
       ) : mode === "文件" ? (
-        <div className="file-tree scroll">{tree(p.files)}</div>
+        <div className="file-tree scroll">{fileRows}</div>
       ) : (
         <>
           <div className="find">
@@ -297,7 +463,18 @@ export function Navigator({
               aria-label="查找文本"
               placeholder="查找文本"
               value={q}
-              onChange={(e) => Q(e.target.value)}
+              onChange={(e) => {
+                Q(e.target.value);
+                setOffset(0);
+              }}
+              onKeyDown={(e) => {
+                if (
+                  e.key === "Enter" &&
+                  !e.nativeEvent.isComposing &&
+                  found?.hits.length
+                )
+                  locate({ ...found.hits[0], match: q });
+              }}
             />
             <input
               placeholder="替换为"
@@ -306,9 +483,11 @@ export function Navigator({
               onChange={(e) => R(e.target.value)}
             />
             <div>
-              <span>{found.length} 行</span>
+              <span role="status">
+                {!q ? "逐行查找" : found ? found.total + " 行" : "查找中…"}
+              </span>
               <button
-                disabled={!found.length}
+                disabled={!found?.total || q === replace}
                 onClick={() =>
                   call("replace", { q, value: replace }).catch(error)
                 }
@@ -317,16 +496,50 @@ export function Navigator({
               </button>
             </div>
           </div>
-          <div className="scroll">
-            {found.slice(0, 600).map((l, i) => (
-              <button className="result" key={i} onClick={() => locate(l)}>
-                <strong>
-                  {l.file} · {l.line}
-                </strong>
-                {l.quote.slice(0, 240)}
-              </button>
-            ))}
+          <div className="scroll" key={q + ":" + offset}>
+            {found?.hits.map((l, i) => {
+              const pos = l.quote.indexOf(q);
+              return (
+                <button
+                  className="result"
+                  key={i}
+                  onClick={() => locate({ ...l, match: q })}
+                >
+                  <strong>
+                    {l.file} · {l.line}
+                  </strong>
+                  {pos < 0 ? (
+                    l.quote
+                  ) : (
+                    <>
+                      {l.quote.slice(0, pos)}
+                      <mark>{q}</mark>
+                      {l.quote.slice(pos + q.length)}
+                    </>
+                  )}
+                </button>
+              );
+            })}
           </div>
+          {found && found.total > 100 && (
+            <div className="find-pages">
+              <button
+                disabled={!offset}
+                onClick={() => setOffset(offset - 100)}
+              >
+                上一页
+              </button>
+              <small>
+                {offset / 100 + 1} / {Math.ceil(found.total / 100)}
+              </small>
+              <button
+                disabled={offset + 100 >= found.total}
+                onClick={() => setOffset(offset + 100)}
+              >
+                下一页
+              </button>
+            </div>
+          )}
         </>
       )}
       <footer>
@@ -409,10 +622,10 @@ export function Bibliography({
 }: Props & { pm: string; insert: (key: string) => void }) {
   const [q, Q] = useState(""),
     [remote, V] = useState(false),
-    [results, R] = useState<any[]>([]),
+    [results, R] = useState<any[]>(),
     [entry, E] = useState(""),
     [file, B] = useState(
-      p.files.find((f) => f.endsWith(".bib")) || "references.bib",
+      p.files.find((f) => /\.bib$/i.test(f)) || "references.bib",
     ),
     [busy, S] = useState(false),
     [message, M] = useState("");
@@ -456,8 +669,10 @@ export function Bibliography({
         className="line"
         onSubmit={(e) => {
           e.preventDefault();
-          if (remote)
-            void handle(async () => R(await call("pm:search", { q })));
+          if (remote && !busy && q.trim() && pm)
+            void handle(async () =>
+              R(await call("pm:search", { q: q.trim() })),
+            );
         }}
       >
         <input
@@ -466,11 +681,15 @@ export function Bibliography({
           }
           autoFocus
           value={q}
-          onChange={(e) => Q(e.target.value)}
+          onChange={(e) => {
+            Q(e.target.value);
+            R(undefined);
+          }}
+          disabled={busy}
         />
         {remote ? (
-          <button className="primary" disabled={!pm || busy || !q}>
-            检索
+          <button className="primary" disabled={!pm || busy || !q.trim()}>
+            {busy ? "处理中…" : "检索"}
           </button>
         ) : (
           <button
@@ -499,7 +718,7 @@ export function Bibliography({
             />
             <datalist id="bibfiles">
               {p.files
-                .filter((f) => f.endsWith(".bib"))
+                .filter((f) => /\.bib$/i.test(f))
                 .map((f) => (
                   <option value={f} key={f} />
                 ))}
@@ -522,8 +741,11 @@ export function Bibliography({
           </div>
         </div>
       )}
+      {remote && results && !results.length && !busy && (
+        <p>文献库中没有匹配结果。</p>
+      )}
       {remote
-        ? results.map((v) => (
+        ? results?.map((v) => (
             <Field
               key={v.id}
               label={v.title || v.id}

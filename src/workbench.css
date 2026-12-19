@@ -242,6 +242,12 @@
   min-height: 0;
   min-width: 0;
 }
+.pane-loading {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
 .panes {
   display: flex;
 }
@@ -491,6 +497,58 @@
   font-size: 12px;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
+}
+.find-pages,
+.quick-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+}
+.find-pages {
+  border-top: 1px solid var(--line);
+}
+.result mark {
+  color: var(--accent-hover);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.inspector:has(.rr-wide) {
+  width: clamp(340px, 36vw, 640px);
+}
+.quick-list {
+  margin: 12px 0;
+  max-height: min(48vh, 420px);
+  overflow: auto;
+}
+.quick-list button {
+  width: 100%;
+  padding: 10px;
+}
+.quick-list button[aria-selected="true"] {
+  color: var(--accent-hover);
+  background: var(--accent-soft);
+}
+.quick-list button > * {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.quick-list small {
+  max-width: 50%;
+}
+.quick-list small,
+.quick-hint,
+.jump-trigger kbd {
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+}
+@media (max-width: 1180px) {
+  .jump-trigger kbd {
+    display: none;
+  }
 }
 .result strong {
   display: block;

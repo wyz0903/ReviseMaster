@@ -17,7 +17,13 @@ import {
   matchesLocation,
   locationChoices,
 } from "../revision/changes.ts";
-import type { Note, Job, Queue, Variant } from "../revision/changes.ts";
+import type {
+  Note,
+  Job,
+  JobProgress,
+  Queue,
+  Variant,
+} from "../revision/changes.ts";
 import { checkForUpdate, type UpdateCheckResult } from "../update.ts";
 
 type Options = {
@@ -28,6 +34,7 @@ type Options = {
   trial: (changes: Change[]) => Promise<unknown>;
   info?: () => any;
   notify: () => void;
+  progress?: (event: JobProgress) => void;
   appVersion?: string;
   checkUpdate?: () => Promise<UpdateCheckResult>;
 };
@@ -38,6 +45,15 @@ function write(file: string, data: unknown) {
   const tmp = file + "." + randomUUID() + ".tmp";
   fs.writeFileSync(tmp, JSON.stringify(data), { mode: 0o600, flag: "wx" });
   fs.renameSync(tmp, file);
+}
+// Only the records change. Frozen anchors, variants and history stay immutable.
+function copyQueue(queue: Queue): Queue {
+  return {
+    ...queue,
+    notes: queue.notes.map((note) => ({ ...note })),
+    jobs: queue.jobs.map((job) => ({ ...job })),
+    decisions: queue.decisions.slice(),
+  };
 }
 function noteBy(queue: Queue, id: string) {
   const note = queue.notes.find((x) => x.id === id);
@@ -87,11 +103,28 @@ export async function createAgent(opts: Options) {
   let queue: Queue = initial(),
     lastDir = "";
   const visible = new Set<string>();
+  let revision = 0;
+  let progress: JobProgress | undefined;
+  const reads = new Set<string>();
+  function track(job: Job, detail: Partial<JobProgress>, file?: string) {
+    if (progress?.id !== job.id) {
+      progress = { id: job.id, read: 0 };
+      reads.clear();
+    }
+    if (file) {
+      if (progress.latest === file) return;
+      reads.add(file);
+      detail = { latest: file, read: reads.size };
+    }
+    progress = { ...progress, ...detail };
+    opts.progress?.(progress);
+  }
   function active() {
     const p = opts.project();
     if ((p?.dataDir || "") !== lastDir) {
       queue = p ? restore(p.dataDir) : initial();
       lastDir = p?.dataDir || "";
+      revision++;
     }
     return p;
   }
@@ -103,6 +136,7 @@ export async function createAgent(opts: Options) {
     ...binding,
     version,
     waiting: !!waiter,
+    revision,
     pending: queue.jobs.filter((j) =>
       ["queued", "processing"].includes(j.status),
     ).length,
@@ -114,6 +148,16 @@ export async function createAgent(opts: Options) {
       if (!before.has(snapshot)) p.pin(snapshot, true);
     write(path.join(p.dataDir, "review.json"), next);
     queue = next;
+    revision++;
+    if (
+      progress &&
+      !next.jobs.some(
+        (job) => job.id === progress?.id && job.status === "processing",
+      )
+    ) {
+      progress = undefined;
+      reads.clear();
+    }
     for (const snapshot of before)
       if (!after.has(snapshot)) p.pin(snapshot, false);
     opts.notify();
@@ -133,7 +177,10 @@ export async function createAgent(opts: Options) {
   }
   function disconnect() {
     binding = null;
+    revision++;
     visible.clear();
+    progress = undefined;
+    reads.clear();
     finish({ disconnected: true });
     opts.notify();
   }
@@ -147,11 +194,13 @@ export async function createAgent(opts: Options) {
     if (!binding || !waiter) return;
     const p = permit();
     if (!p) return;
-    const next = structuredClone(queue);
-    if (next.jobs.some((j) => j.status === "processing")) return;
-    const job = next.jobs.find((j) => j.status === "queued");
-    if (!job) return;
+    if (queue.jobs.some((j) => j.status === "processing")) return;
+    const index = queue.jobs.findIndex((j) => j.status === "queued");
+    if (index < 0) return;
+    const next = copyQueue(queue);
+    const job = next.jobs[index];
     job.status = "processing";
+    job.claimedAt = Date.now();
     job.owner = binding.sessionId;
     for (const note of next.notes)
       if (note.job === job.id) note.status = "processing";
@@ -165,22 +214,27 @@ export async function createAgent(opts: Options) {
       throw Error("此会话未获授权读取指定版本。");
     const id = snapshot || p.snapshot("Agent 查看项目");
     visible.add(id);
-    return {
-      snapshot: id,
-      files: p.paths(id).filter(allowed),
-      project: summary(p),
-    };
+    const files = p.paths(id).filter(allowed);
+    const job = currentJob(id);
+    if (job && progress?.files !== files.length)
+      track(job, { files: files.length });
+    return { snapshot: id, files, project: summary(p) };
+  }
+  function currentJob(snapshot: string) {
+    return queue.jobs.find(
+      (j) =>
+        j.status === "processing" &&
+        j.owner === binding?.sessionId &&
+        (j.snapshot === snapshot || j.previous === snapshot),
+    );
   }
   function decisions(p: Project, base: string | undefined, now: string) {
-    const old = base
-      ? new Set(p.paths(base).filter(allowed))
-      : new Set<string>();
-    const current = new Set(p.paths(now).filter(allowed));
-    return [...new Set([...old, ...current])].filter(
-      (k) =>
-        !old.has(k) ||
-        !current.has(k) ||
-        !p.blob(base!, k).equals(p.blob(now, k)),
+    if (base === now) return [];
+    const old: Record<string, string> = base ? p.get(base).manifest : {};
+    const current = p.get(now).manifest;
+    // Immutable manifest entries already contain the full object digest.
+    return [...new Set([...Object.keys(old), ...Object.keys(current)])].filter(
+      (k) => allowed(k) && old[k] !== current[k],
     );
   }
   async function action(name: string, data: any = {}): Promise<any> {
@@ -204,30 +258,45 @@ export async function createAgent(opts: Options) {
         decisions: queue.decisions.length,
         jobs: queue.jobs
           .filter((j) => j.status !== "completed")
-          .map(({ id, status, kind, error }) => ({ id, status, kind, error })),
+          .map(({ id, status, kind, error, queuedAt, claimedAt, notes }) => ({
+            id,
+            status,
+            kind,
+            error,
+            queuedAt,
+            claimedAt,
+            count: notes.length,
+            progress: progress?.id === id ? progress : undefined,
+          })),
         connection: status(),
       };
     if (!p) throw Error("请先打开项目。");
-    const q = structuredClone(queue);
-    if (name === "review:add" || name === "review:update") {
-      if (!data.text?.trim() || !Array.isArray(data.anchors))
+    const q = copyQueue(queue);
+    const submit = name === "review:send" && data.draft;
+    let added: string | undefined;
+    if (submit || name === "review:add" || name === "review:update") {
+      const input = submit || data;
+      const update = name === "review:update" || (submit && input.id);
+      if (!input.text?.trim() || !Array.isArray(input.anchors))
         throw Error("请输入修订要求。");
-      const note: Note =
-        name === "review:add"
-          ? { id: randomUUID(), text: "", anchors: [], status: "draft" }
-          : noteBy(q, data.id);
+      const note: Note = update
+        ? noteBy(q, input.id)
+        : { id: randomUUID(), text: "", anchors: [], status: "draft" };
       if (note.status !== "draft") throw Error("此批注已发送。");
       const version = p.head() || p.snapshot("批注位置");
-      note.text = data.text.trim();
-      note.anchors = data.anchors.map((a: any) => ({
+      note.text = input.text.trim();
+      note.anchors = input.anchors.map((a: any) => ({
         ...a,
         kind: a.kind || "source",
         snapshot: a.snapshot || version,
       }));
-      note.followUp = data.followUp;
-      if (name === "review:add") q.notes.push(note);
-      commit(p, q);
-      return note.id;
+      note.followUp = input.followUp;
+      if (!update) q.notes.push(note);
+      if (!submit) {
+        commit(p, q);
+        return note.id;
+      }
+      added = note.id;
     }
     if (name === "review:send" || name === "review:feedback") {
       const send = name === "review:send";
@@ -241,6 +310,7 @@ export async function createAgent(opts: Options) {
         kind: send ? "revision" : "decisions",
         notes: structuredClone(notes),
         status: "queued",
+        queuedAt: Date.now(),
         snapshot,
       };
       job.project = summary(p);
@@ -259,7 +329,7 @@ export async function createAgent(opts: Options) {
       q.jobs.push(job);
       commit(p, q);
       deliver();
-      return job.id;
+      return added || job.id;
     }
     if (name === "review:retry") {
       const job = jobBy(q, data.id);
@@ -269,6 +339,9 @@ export async function createAgent(opts: Options) {
       const old = job.id;
       job.id = randomUUID();
       job.owner = undefined;
+      job.received = undefined;
+      job.queuedAt = Date.now();
+      job.claimedAt = undefined;
       job.status = "queued";
       job.error = undefined;
       for (const n of q.notes)
@@ -420,12 +493,24 @@ export async function createAgent(opts: Options) {
       if (file.length > 32 * 1024 * 1024)
         throw Error("单个资源不能超过 32 MB。");
       const text = textPath(data.path);
+      const content = text ? decode(file) : file.toString("base64");
+      const job = currentJob(data.snapshot);
+      if (job) track(job, {}, data.path);
       return {
         snapshot: data.snapshot,
         path: data.path,
         encoding: text ? "utf8" : "base64",
-        content: text ? decode(file) : file.toString("base64"),
+        content,
       };
+    }
+    if (route === "/progress") {
+      const job = jobBy(queue, data.jobId);
+      if (job.status !== "processing" || job.owner !== binding.sessionId)
+        throw Error("此任务不属于当前会话。");
+      if (data.stage !== "drafting" && data.stage !== "checking")
+        throw Error("未知处理阶段。");
+      if (progress?.stage !== data.stage) track(job, { stage: data.stage });
+      return { ok: true };
     }
     if (route === "/wait") {
       if (waiter) throw Error("此聊天已有等待任务。");
@@ -451,7 +536,7 @@ export async function createAgent(opts: Options) {
       deliver();
       return undefined;
     }
-    const q = structuredClone(queue);
+    const q = copyQueue(queue);
     const job = jobBy(q, data.jobId);
     if (job.owner !== binding.sessionId) throw Error("任务不属于当前聊天。");
     const receipt = createHash("sha256")

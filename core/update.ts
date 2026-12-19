@@ -98,6 +98,7 @@ export function isTrustedReleasePageUrl(rawUrl: string | null | undefined): bool
     const parsed = new URL(rawUrl);
     return (
       parsed.protocol === "https:" &&
+      !parsed.username && !parsed.password && !parsed.port &&
       parsed.hostname === "github.com" &&
       (parsed.pathname === "/wyz0903/ReviseMaster" ||
         parsed.pathname.startsWith("/wyz0903/ReviseMaster/"))
@@ -108,17 +109,8 @@ export function isTrustedReleasePageUrl(rawUrl: string | null | undefined): bool
 }
 
 export function isTrustedDownloadUrl(rawUrl: string | null | undefined): boolean {
-  if (typeof rawUrl !== "string") return false;
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== "https:") return false;
-    return (
-      parsed.hostname === "github.com" ||
-      parsed.hostname.endsWith(".githubusercontent.com")
-    );
-  } catch {
-    return false;
-  }
+  if (!isTrustedReleasePageUrl(rawUrl)) return false;
+  return /^\/wyz0903\/ReviseMaster\/releases\/download\/[^/]+\/[^/]+$/.test(new URL(rawUrl!).pathname);
 }
 
 function safeAssetName(name: unknown): string | null {
@@ -320,6 +312,7 @@ function chooseDestination(downloadsDir: string, fileName: string): string {
   for (let i = 1; i <= 999 && fs.existsSync(candidate); i++) {
     candidate = path.join(downloadsDir, `${stem} (${i})${ext}`);
   }
+  if (fs.existsSync(candidate)) throw Error("下载目录中同名文件过多。");
   return candidate;
 }
 
@@ -344,6 +337,9 @@ export async function downloadUpdateAsset(
   if (!options.allowInsecureForTest && !isTrustedDownloadUrl(exeAsset.downloadUrl)) {
     throw Error("不受信任的下载地址。");
   }
+  if (!Number.isSafeInteger(exeAsset.size) || exeAsset.size <= 0) {
+    throw Error("缺少有效的安装包大小。");
+  }
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const timeoutMs = options.timeoutMs ?? DEFAULT_DOWNLOAD_TIMEOUT_MS;
   const userAgent = `${UPDATE_TOOL}/${normalizeVersion(options.currentVersion) || options.currentVersion}`;
@@ -367,9 +363,10 @@ export async function downloadUpdateAsset(
       sums.get(safeName) ?? sums.get(safeName.toLowerCase());
   }
 
+  if (!expectedHash) throw Error("缺少安装包的 SHA-256 校验值，已取消下载。");
   fs.mkdirSync(options.downloadsDir, { recursive: true });
   const existingPath = path.join(options.downloadsDir, safeName);
-  if (expectedHash && fs.existsSync(existingPath)) {
+  if (fs.existsSync(existingPath) && fs.statSync(existingPath).size === exeAsset.size) {
     const existingHash = await fileSha256(existingPath);
     if (existingHash === expectedHash) {
       return {
@@ -397,45 +394,42 @@ export async function downloadUpdateAsset(
   );
   const hash = createHash("sha256");
   let size = 0;
-  const writer = fs.createWriteStream(tempPath, { flags: "wx" });
-  try {
-    const reader = res.body.getReader();
+  const reader = res.body.getReader();
+  const expectedSize = exeAsset.size;
+  async function* chunks() {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
-      const buf = Buffer.from(value);
-      hash.update(buf);
-      size += buf.length;
-      if (!writer.write(buf)) {
-        await new Promise<void>((resolve, reject) => {
-          writer.once("drain", resolve);
-          writer.once("error", reject);
-        });
-      }
+      if (done) return;
+      size += value.byteLength;
+      if (size > expectedSize) throw Error("安装包大小超出发布记录。");
+      hash.update(value);
+      yield value;
     }
-    await new Promise<void>((resolve, reject) => {
-      writer.once("finish", resolve);
-      writer.once("error", reject);
-      writer.end();
-    });
+  }
+  try {
+    await fs.promises.writeFile(tempPath, chunks(), { flag: "wx" });
+    if (size !== expectedSize) throw Error("安装包下载不完整。");
     const actualHash = hash.digest("hex");
-    if (expectedHash && actualHash !== expectedHash) {
+    if (actualHash !== expectedHash) {
       throw Error("安装包 SHA-256 校验失败，已取消保存。");
     }
     const targetPath = chooseDestination(options.downloadsDir, safeName);
-    fs.renameSync(tempPath, targetPath);
+    // Publish the verified file without replacing a concurrent download.
+    try {
+      await fs.promises.link(tempPath, targetPath);
+    } catch (e: any) {
+      if (e.code === "EEXIST") throw e;
+      await fs.promises.copyFile(tempPath, targetPath, fs.constants.COPYFILE_EXCL);
+    }
     return {
       filePath: targetPath,
       fileName: path.basename(targetPath),
       size,
       sha256: actualHash,
-      verified: Boolean(expectedHash),
+      verified: true,
     };
-  } catch (error) {
-    writer.destroy();
-    if (fs.existsSync(tempPath)) {
-      fs.rmSync(tempPath, { force: true });
-    }
-    throw error;
+  } finally {
+    await reader.cancel().catch(() => {});
+    await fs.promises.rm(tempPath, { force: true });
   }
 }

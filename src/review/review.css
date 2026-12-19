@@ -125,12 +125,58 @@
   padding-right: calc(var(--inset) - 8px);
   scroll-padding-block: 8px;
 }
+.rr-request {
+  padding: 9px 12px;
+  border-radius: 0 7px 7px 0;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  margin-bottom: 12px;
+}
+.rr-request small {
+  display: block;
+  color: var(--accent-hover);
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+.rm-review .rr-request h3 {
+  margin: 0;
+  line-height: 1.7;
+}
+.rr-activity {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.rr-activity strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rr-activity.rr-failed strong {
+  color: var(--danger);
+}
+.rr-activity p {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.rr-activity button {
+  font-size: 12px;
+  color: var(--accent);
+  min-height: 24px;
+  padding: 2px 0;
+}
+.rr-index .rr-scope {
+  margin: 0 0 4px;
+}
 .rr-index {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.rr-index button {
+.rr-index > button {
   flex: none;
   flex-direction: column;
   align-items: flex-start;
@@ -143,7 +189,7 @@
   gap: 12px;
   align-items: center;
 }
-.rr-index button > span {
+.rr-index > button > span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -230,11 +276,19 @@
 .rr-diff,
 .rr-edit textarea.rr-prose {
   font:
-    16px/1.5 "Times New Roman",
+    16px/1.72 "Times New Roman",
     "SimSun",
     serif;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.rr-quote p,
+.rr-prose,
+.rr-diff,
+.rr-reason,
+.rr-request h3 {
+  text-align: justify;
+  text-align-last: start;
 }
 .rr-quote p {
   margin-top: 4px;
@@ -414,12 +468,18 @@
 .rm-review > footer .rr-primary {
   padding-inline: 12px;
 }
-.rr-feedback small {
-  max-height: 60px;
+.rr-feedback {
+  padding-block: 8px;
+  max-height: 125px;
   overflow: auto;
 }
-.rr-feedback button {
-  flex: none;
+.rr-feedback .rr-activity {
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+.rr-feedback .rr-activity .rr-row:last-child {
+  justify-content: end;
 }
 @media (max-width: 1200px), (max-height: 760px) {
   .rm-review {

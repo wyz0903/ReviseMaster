@@ -4,6 +4,7 @@ await build({
   entryPoints: ["desktop/main.ts", "desktop/worker.ts"],
   platform: "node",
   bundle: true,
+  minify: true,
   external: ["electron"],
   format: "cjs",
   outdir: "build",

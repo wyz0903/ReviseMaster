@@ -1,6 +1,6 @@
 {
   "name": "revisemaster",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Local TeX authoring and PDF review workbench",
   "type": "module",
@@ -51,6 +51,8 @@
   "build": {
     "appId": "local.revisemaster.app",
     "productName": "ReviseMaster",
+    "compression": "maximum",
+    "electronLanguages": ["en-US", "zh-CN"],
     "afterPack": "packaging/wait-for-resource-edit.cjs",
     "directories": {
       "output": "release"
@@ -58,6 +60,7 @@
     "files": [
       "dist/**/*",
       "build/*.cjs",
+      "LICENSE",
       "package.json"
     ],
     "extraResources": [

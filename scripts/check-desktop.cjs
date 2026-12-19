@@ -47,6 +47,11 @@ const env = {
   REVISEMASTER_TEST_PROJECT: paper,
 };
 delete env.ELECTRON_RUN_AS_NODE;
+const preferences = path.join(env.REVISEMASTER_DATA_DIR, "preferences.json");
+fs.writeFileSync(
+  preferences,
+  JSON.stringify({ theme: "light", retained: "test" }),
+);
 const exe = process.env.REVISEMASTER_TEST_EXE;
 async function check() {
   const app = await electron.launch({
@@ -109,6 +114,9 @@ async function check() {
     };
     const initial = await ready();
     assert.equal(initial.root, paper);
+    assert.equal((await invoke("theme:get")).preference, "light");
+    assert.equal(JSON.parse(fs.readFileSync(preferences)).theme, "light");
+    await invoke("theme:set", { preference: "dark" });
     assert.equal(initial.index.outline[0].quote, "标题");
     assert.ok(initial.index.entries.includes("supplement.tex"));
     assert.ok(initial.trusted);
@@ -255,6 +263,10 @@ async function check() {
       fs.readFileSync(bodyPath),
     );
     assert.equal(fs.existsSync(path.join(restored, ".git")), false);
+    const saved = JSON.parse(fs.readFileSync(preferences));
+    assert.equal(saved.theme, "dark");
+    assert.equal(saved.recent[0], restored);
+    assert.equal(saved.retained, "test");
     console.log(
       "Electron worker OK: native dialogs, TeX + SyncTeX, stale PDF, external conflicts, local Git, file edits, .bib, ZIP validation, verified exports, private backup recovery.",
     );

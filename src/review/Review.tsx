@@ -1,4 +1,11 @@
-import { memo, useEffect, useRef, useState } from "react";
+import {
+  memo,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Check,
   ChevronLeft,
@@ -8,6 +15,8 @@ import {
   Link2,
   LocateFixed,
   MessageSquarePlus,
+  ChevronsLeftRight,
+  ChevronsRightLeft,
   Plus,
   RotateCcw,
   Send,
@@ -15,7 +24,14 @@ import {
   X,
 } from "lucide-react";
 import { diffWordsWithSpace } from "diff";
-import type { Anchor, Note, Variant } from "../../core/revision/changes.ts";
+import type { State as WorkspaceState } from "../../contracts/workspace.ts";
+import type {
+  Anchor,
+  Note,
+  Variant,
+  Job,
+  JobProgress,
+} from "../../core/revision/changes.ts";
 import {
   matchesLocation,
   locationChoices,
@@ -25,21 +41,29 @@ import "./review.css";
 
 type Props = {
   call: (action: string, data?: any) => Promise<any>;
-  project: any;
+  connection: WorkspaceState["agent"];
+  allowed: boolean;
+  openAgent: () => void;
   anchor?: Anchor | null;
-  refresh: () => void;
   onLocate: (anchor: Anchor) => void;
+};
+type ActiveJob = Pick<
+  Job,
+  "id" | "status" | "kind" | "error" | "queuedAt" | "claimedAt"
+> & {
+  count: number;
+  progress?: JobProgress;
 };
 type State = {
   notes: Note[];
   decisions: number;
-  jobs: { id: string; status: string; kind: string; error?: string }[];
-  connection: { client?: string; waiting: boolean };
+  jobs: ActiveJob[];
+  connection: { revision: number };
 };
 const labels = {
   draft: "待发送",
   queued: "已排队",
-  processing: "生成中",
+  processing: "处理中",
   ready: "待审阅",
   accepted: "已采纳",
   rejected: "已拒绝",
@@ -50,8 +74,98 @@ const empty: State = {
   notes: [],
   decisions: 0,
   jobs: [],
-  connection: { waiting: false },
+  connection: { revision: -1 },
 };
+function Timer({ start }: { start: number }) {
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    const id = window.setInterval(() => tick(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const s = Math.max(0, Math.floor((now - start) / 1000));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return (
+    <time title="本批发送至今">
+      {pad(Math.floor(s / 60))}:{pad(s % 60)}
+    </time>
+  );
+}
+
+function Activity({
+  job,
+  connection,
+  allowed,
+  openAgent,
+  retry,
+  busy,
+  blocked,
+}: {
+  job: ActiveJob;
+  connection: Props["connection"];
+  allowed: boolean;
+  openAgent: () => void;
+  retry: () => void;
+  busy: boolean;
+  blocked: boolean;
+}) {
+  const feedback = job.kind === "decisions";
+  const failed = job.status === "failed";
+  const queued = job.status === "queued";
+  const access = !connection.client ? "连接原聊天" : !allowed ? "授权读取" : "";
+  const info = job.progress;
+  const title = failed
+    ? "处理失败"
+    : queued
+      ? blocked
+        ? "等待前一批完成"
+        : "等待原聊天领取"
+      : info?.stage === "checking"
+        ? "正在核对修改"
+        : info?.stage === "drafting"
+          ? "正在起草方案"
+          : info?.read
+            ? "已读 " + info.read + " 个文件"
+            : info?.files !== undefined
+              ? "已查看项目目录"
+              : "原聊天已领取";
+  const hint = failed
+    ? job.error
+    : access
+      ? "任务已保留，可在原聊天恢复。"
+      : queued
+        ? !blocked && !connection.waiting
+          ? "请回到原聊天，让它继续等待批注。"
+          : ""
+        : info?.latest
+          ? (info.stage ? "已读 " + info.read + " 个文件 · " : "最近读取 · ") +
+            info.latest
+          : info?.files !== undefined
+            ? "可读文件 " + info.files + " 个"
+            : "等待原聊天返回结果。";
+  return (
+    <div className={"rr-activity" + (failed ? " rr-failed" : "")}>
+      <div className="rr-row">
+        <strong role="status">
+          {feedback && "反馈 · "}
+          {title}
+        </strong>
+        {!failed && job.queuedAt && <Timer start={job.queuedAt} />}
+      </div>
+      {hint && <p>{hint}</p>}
+      <div className="rr-row">
+        {!feedback && <span>本批 {job.count} 条批注</span>}
+        {access && !failed && <button onClick={openAgent}>{access}</button>}
+        {!queued && (
+          <button disabled={busy} onClick={retry}>
+            <RotateCcw size={13} />
+            {feedback ? "重试反馈" : "重试整批"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function label(anchor: Anchor) {
   return (
     [
@@ -87,7 +201,11 @@ const Comparison = memo(function Comparison({
   before: string;
   after: string;
 }) {
-  const changes = diffWordsWithSpace(before, after, { timeout: 80 });
+  const deferred = useDeferredValue(after);
+  const changes = useMemo(
+    () => diffWordsWithSpace(before, deferred, { timeout: 80 }),
+    [before, deferred],
+  );
   return (
     <div className="rr-diff">
       <small>{changes ? "修改对照" : "原文"}</small>
@@ -182,9 +300,10 @@ function Preview({
 }
 export default function Review({
   call,
-  project,
+  connection,
+  allowed,
+  openAgent,
   anchor,
-  refresh,
   onLocate,
 }: Props) {
   const [state, setState] = useState<State>(empty);
@@ -209,7 +328,20 @@ export default function Review({
   const serial = useRef(0);
   const prev = useRef<Anchor | null>(null);
   const [all, setAll] = useState(false);
-  const { notes, connection, jobs } = state;
+  const [wide, setWide] = useState(false);
+  const { notes, jobs } = state;
+  const [filter, setFilter] = useState<"all" | "ready" | "draft">("all");
+  const [progress, setProgress] = useState<JobProgress>();
+  useEffect(
+    () =>
+      window.reviseMaster.subscribe((event) => {
+        if (event.reviewProgress) setProgress(event.reviewProgress);
+      }),
+    [],
+  );
+  useEffect(() => {
+    if (!connection.client) setProgress(undefined);
+  }, [connection.client]);
   const current =
     notes.find((n) => n.id === selected) ||
     notes.find((n) => n.status === "ready") ||
@@ -223,6 +355,15 @@ export default function Review({
   const drafts = notes.filter((n) => n.status === "draft").length;
   const incoming = notes.filter((n) => n.status === "ready");
   const ready = current?.status === "ready";
+  const composing = compose || !current;
+  const submit = composing && !!text.trim();
+  const count = drafts + (submit && !editing ? 1 : 0);
+  const nextReady =
+    ready && incoming.length > 1
+      ? incoming[(incoming.indexOf(current) + 1) % incoming.length]
+      : !ready
+        ? incoming[0]
+        : undefined;
   const heading = current?.status || "draft";
   const load = async () => {
     const id = ++serial.current;
@@ -230,11 +371,12 @@ export default function Review({
     if (id === serial.current) setState(update);
   };
   useEffect(() => {
+    if (connection.revision <= state.connection.revision) return;
     load().catch((e) => setError(e.message));
     return () => {
       ++serial.current;
     };
-  }, [project]);
+  }, [connection.revision]);
   useEffect(() => {
     if (!anchor || prev.current === anchor) return;
     prev.current = anchor;
@@ -252,7 +394,7 @@ export default function Review({
   }, [current?.id]);
   useEffect(() => {
     scroll.current?.scrollTo(0, 0);
-  }, [current?.id, compose, all]);
+  }, [current?.id, compose, all, filter]);
   function show(note: Note) {
     select(note.id);
     setAll(false);
@@ -263,6 +405,11 @@ export default function Review({
     setCompose(true);
     setAll(false);
     setLinking(false);
+    if ((refine || draft) && !editing && text.trim()) {
+      setError("还有一条未添加的要求，请先保存这条批注。");
+      input.current?.focus();
+      return;
+    }
     if ((refine || draft) && current) {
       setEditing(draft ? current.id : "");
       setFollowUp(
@@ -287,22 +434,39 @@ export default function Review({
     setAction(name);
     setError("");
     try {
+      if (
+        name === "retry" &&
+        jobs.some((j) => j.id === data.id && j.status === "processing")
+      ) {
+        const confirmed = await call("confirm", {
+          title: "重新发送这批任务？",
+          detail: "本批原有回复将失效。请先确认原聊天已停止处理。",
+          label: "重新发送",
+        });
+        if (!confirmed) return;
+      }
       const r = await call("review:" + name, data);
       after?.(r);
       await load();
-      refresh();
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setAction("");
     }
   }
-  function add() {
+  function add(send = false) {
+    if (!text.trim()) return;
     const selection =
       scope === "project" ? [] : anchors.map((a) => ({ ...a, scope }));
+    const draft = {
+      id: editing,
+      text: text.trim(),
+      anchors: selection,
+      followUp,
+    };
     act(
-      editing ? "update" : "add",
-      { id: editing, text: text.trim(), anchors: selection, followUp },
+      send ? "send" : editing ? "update" : "add",
+      send ? { draft } : draft,
       (id) => {
         setAnchors([]);
         setText("");
@@ -324,19 +488,46 @@ export default function Review({
   const unresolved = !!current?.anchors.some(
     (a, i) => changed(a) && locations[i] === undefined,
   );
-  const pendingJob = jobs.find(
-    (j) => j.kind === "decisions" && j.status !== "queued",
+  const pendingJob = jobs.find((j) => j.kind === "decisions");
+  const activeJob = jobs.find((j) => j.id === current?.job);
+  const activity = (job: ActiveJob) => (
+    <Activity
+      key={job.id}
+      job={progress?.id === job.id ? { ...job, progress } : job}
+      connection={connection}
+      allowed={allowed}
+      openAgent={openAgent}
+      busy={busy}
+      blocked={jobs.some((j) => j.id !== job.id && j.status === "processing")}
+      retry={() => act("retry", { id: job.id })}
+    />
   );
   return (
-    <aside className="rm-review" aria-label="修订" aria-busy={busy}>
+    <aside
+      className={wide ? "rm-review rr-wide" : "rm-review"}
+      aria-label="修订"
+      aria-busy={busy}
+    >
       <header>
         <h2>修订</h2>
         <button
+          title={wide ? "还原宽度" : "加宽修订栏"}
+          aria-pressed={wide}
+          onClick={() => setWide(!wide)}
+        >
+          {wide ? (
+            <ChevronsRightLeft size={16} />
+          ) : (
+            <ChevronsLeftRight size={16} />
+          )}
+        </button>
+        <button
           type="button"
-          disabled={!notes.length}
+          disabled={busy || !!editing || !notes.length}
           aria-pressed={all}
           onClick={() => {
             setCompose(false);
+            setFilter("all");
             setAll(!all);
           }}
         >
@@ -344,8 +535,13 @@ export default function Review({
         </button>
         <button
           type="button"
-          title="新建批注"
-          aria-label="新建批注"
+          disabled={busy}
+          title={
+            editing ? "继续编辑" : text.trim() ? "继续填写批注" : "新建批注"
+          }
+          aria-label={
+            editing ? "继续编辑" : text.trim() ? "继续填写批注" : "新建批注"
+          }
           onClick={() => editNote()}
         >
           <MessageSquarePlus size={17} />
@@ -356,13 +552,13 @@ export default function Review({
           <span role="status" className={"rr-status rr-" + heading}>
             {labels[heading]}
           </span>
-          {incoming.length > 0 && !ready && (
+          {nextReady && (
             <button
               type="button"
               className="rr-incoming"
-              onClick={() => show(incoming[0])}
+              onClick={() => show(nextReady)}
             >
-              待审阅 {incoming.length}
+              {ready ? "下一条待审" : "待审阅"} {incoming.length}
             </button>
           )}
           <span className="rr-space" />
@@ -388,7 +584,7 @@ export default function Review({
         </div>
       )}
       <div className="rr-scroll" ref={scroll}>
-        {compose || !current ? (
+        {composing ? (
           <div className="rr-compose">
             <div className="rr-row rr-compose-title">
               <strong>{editing ? "编辑批注" : "修订要求"}</strong>
@@ -477,6 +673,7 @@ export default function Review({
             <textarea
               aria-label="修订要求"
               ref={input}
+              disabled={busy}
               placeholder={
                 scope === "project"
                   ? "例如，统一全文中方法名称的写法"
@@ -493,7 +690,7 @@ export default function Review({
                   !e.nativeEvent.isComposing
                 ) {
                   e.preventDefault();
-                  add();
+                  if (!e.repeat) add(e.shiftKey);
                 }
               }}
             />
@@ -502,7 +699,7 @@ export default function Review({
               <button
                 className="primary rr-primary"
                 disabled={!text.trim() || busy}
-                onClick={add}
+                onClick={() => add()}
               >
                 <Plus size={14} />
                 {editing ? "保存批注" : "添加批注"}
@@ -516,25 +713,55 @@ export default function Review({
           </div>
         ) : all ? (
           <div className="rr-index">
-            {notes.map((note, i) => (
-              <button
-                key={note.id}
-                aria-pressed={current.id === note.id}
-                onClick={() => show(note)}
-              >
-                <small>
-                  {i + 1}
-                  <span className={"rr-status rr-" + note.status}>
-                    {labels[note.status]}
-                  </span>
-                </small>
-                <span>{note.text}</span>
-              </button>
-            ))}
+            <div
+              className="rr-tools rr-scope"
+              role="group"
+              aria-label="筛选批注"
+            >
+              {(["all", "ready", "draft"] as const).map((key) => (
+                <button
+                  key={key}
+                  aria-pressed={filter === key}
+                  onClick={() => setFilter(key)}
+                >
+                  {key === "all"
+                    ? "全部 " + notes.length
+                    : key === "ready"
+                      ? "待审 " + incoming.length
+                      : "草稿 " + drafts}
+                </button>
+              ))}
+            </div>
+            {filter !== "all" &&
+              !notes.some((note) => note.status === filter) && (
+                <p className="rr-muted">暂无{labels[filter]}批注</p>
+              )}
+            {notes.map(
+              (note, i) =>
+                (filter === "all" || note.status === filter) && (
+                  <button
+                    key={note.id}
+                    aria-pressed={current.id === note.id}
+                    onClick={() => show(note)}
+                  >
+                    <small>
+                      {i + 1}
+                      <span className={"rr-status rr-" + note.status}>
+                        {labels[note.status]}
+                      </span>
+                    </small>
+                    <span>{note.text}</span>
+                  </button>
+                ),
+            )}
           </div>
         ) : (
           <>
-            <h3>{current.text}</h3>
+            <div className="rr-request">
+              <small>本次批注</small>
+              <h3>{current.text}</h3>
+            </div>
+            {activeJob && activity(activeJob)}
             {!current.anchors.length && (
               <div className="rr-path">全文与项目</div>
             )}
@@ -589,28 +816,6 @@ export default function Review({
                 >
                   <Trash2 size={14} />
                   删除批注
-                </button>
-              </>
-            )}
-            {heading === "queued" && (
-              <p className="rr-muted">
-                {connection.client
-                  ? "等待原聊天领取任务。"
-                  : "请连接原聊天，已排队的批注会保留。"}
-              </p>
-            )}
-            {(heading === "processing" || heading === "failed") && (
-              <>
-                <p className="rr-muted">
-                  {current.error ||
-                    "原聊天正在处理本批要求。仅在任务中断后重试。"}
-                </p>
-                <button
-                  disabled={busy}
-                  onClick={() => act("retry", { id: current.job })}
-                >
-                  <RotateCcw size={14} />
-                  重试整批
                 </button>
               </>
             )}
@@ -753,27 +958,25 @@ export default function Review({
           </button>
         </div>
       )}
-      {pendingJob && (
-        <div className="rr-row rr-feedback">
-          <small>{pendingJob.error || "反馈确认中"}</small>
-          <button onClick={() => act("retry", { id: pendingJob.id })}>
-            重试反馈
-          </button>
-        </div>
-      )}
+      {pendingJob && <div className="rr-feedback">{activity(pendingJob)}</div>}
       <footer>
         <button
-          disabled={busy || !drafts || !!editing}
-          className={drafts && !ready ? "primary rr-primary" : ""}
-          onClick={() =>
-            act("send", {}, () => {
-              setAll(false);
-              if (!text.trim() && !anchors.length) setCompose(false);
-            })
+          disabled={busy || (!submit && (!drafts || !!editing))}
+          className={count && (!ready || composing) ? "primary rr-primary" : ""}
+          title={
+            submit
+              ? "提交当前要求和全部草稿 (Ctrl + Shift + Enter)"
+              : "一起发送已添加的草稿"
           }
+          onClick={() => {
+            if (submit) return add(true);
+            const first = notes.find((note) => note.status === "draft");
+            if (first) act("send", {}, () => show(first));
+          }}
         >
           <Send size={14} />
-          发送批注{drafts ? " " + drafts : ""}
+          {submit ? (editing ? "保存并发送" : "添加并发送") : "发送批注"}
+          {count ? " " + count : ""}
         </button>
         <button
           disabled={

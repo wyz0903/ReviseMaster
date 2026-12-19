@@ -34,6 +34,13 @@ If the author asked to open a specific project, request it with `open --path` an
 
 Use the returned job ID for `$job` and its immutable snapshot ID for `$snapshot`. The wait command returns an envelope containing `job`. When `--out` is supplied with an absolute path, it saves the job itself instead. Inspect the job's file list and read the related source, macro definitions, bibliography or assets as needed. Use forward slashes for relative paths. Binary resources are returned as Base64. Use `read --out` to obtain a local copy. An unqualified `inspect` captures the current project for an author-directed inquiry. Do not mix that snapshot with an earlier request.
 
+On desktop 1.2.0 and later, the inspector displays successful file reads and task milestones. For longer tasks, report a stage when you actually start that step. Only these two fixed values are accepted. Omit a step if it does not apply. Do not send commentary, manuscript text or reasoning in progress events.
+
+```powershell
+& $runtime $agent progress --session $chat --job $job --stage drafting
+& $runtime $agent progress --session $chat --job $job --stage checking
+```
+
 Maintain one active wait using the host's long-running command or background process tools. If the host returns a process handle, continue waiting on it. Repeat after an idle timeout or a successful response. Stop when the author ends the session or the application disconnects. On host interruption, report the interruption, reconnect and use `status` followed by `inspect --job` on any processing task. A desktop host may suspend a wait. Do not claim idle-chat wake support or start duplicate waits.
 
 ## Return a revision

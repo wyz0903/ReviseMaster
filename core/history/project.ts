@@ -165,12 +165,17 @@ export class Project {
   paths(id: string) {
     return Object.keys(this.get(id).manifest);
   }
-  blob(id: string, file: string) {
-    validName(file);
+  snapshotReader(id: string) {
     const index = this.get(id).manifest;
-    if (!Object.hasOwn(index, file))
-      throw Error("指定版本中不存在文件：" + file);
-    return this.bytes(index[file]);
+    return (file: string) => {
+      validName(file);
+      if (!Object.hasOwn(index, file))
+        throw Error("指定版本中不存在文件：" + file);
+      return this.bytes(index[file]);
+    };
+  }
+  blob(id: string, file: string) {
+    return this.snapshotReader(id)(file);
   }
   days() {
     return Number(
