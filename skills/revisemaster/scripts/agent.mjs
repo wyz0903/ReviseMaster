@@ -4,12 +4,12 @@ import path from "node:path";
 import os from "node:os";
 import { parseArgs } from "node:util";
 const protocol = 2;
-const appVersion = "1.2.0";
+const appVersion = "1.3.0";
 const repo = "wyz0903/ReviseMaster";
 const releasesPage = "https://github.com/" + repo + "/releases";
 const latestApi = "https://api.github.com/repos/" + repo + "/releases/latest";
 const commands = {
-  connect: "--client claude-code|claude-desktop|codex-desktop|other",
+  connect: "--client claude-code|claude-desktop|codex-desktop|antigravity|other",
   status: "",
   "check-update": "[--session CHAT_ID]",
   open: "--path ABS_PROJECT",

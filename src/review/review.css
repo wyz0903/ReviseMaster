@@ -168,7 +168,22 @@
   min-height: 24px;
   padding: 2px 0;
 }
+.rr-index small.rr-reference {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  color: var(--muted);
+}
+.rr-summary { flex-wrap: wrap; }
+.rm-review .rr-request .rr-batch,
+.rm-review .rr-summary button {
+  min-height: 24px;
+  padding: 2px 4px;
+  color: var(--accent-hover);
+  font-size: 12px;
+}
 .rr-index .rr-scope {
+  flex-wrap: wrap;
   margin: 0 0 4px;
 }
 .rr-index {

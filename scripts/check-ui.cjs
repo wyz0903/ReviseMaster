@@ -324,8 +324,10 @@ async function main() {
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0].setContentSize(1440, 970),
     );
-    await cli("connect", "--client", "codex-desktop");
+    await cli("connect", "--client", "antigravity");
     await button("Agent").click();
+    await w.getByLabel("选择聊天工具").selectOption("antigravity");
+    assert.match(await w.getByLabel("连接指令", {exact:true}).inputValue(), /^\/revisemaster .*--client antigravity/);
     await button("安装或更新").click();
     await w.locator("pre.copyable").waitFor();
     const installed = path.join(
@@ -420,6 +422,10 @@ async function main() {
       "justify",
     );
     await shot("review-ready");
+    await w.getByTitle("查看本批审阅记录").click();
+    await button("复制审阅记录").waitFor();
+    assert.match(await w.locator(".rr-reference").first().textContent(), /main.tex/);
+    await w.locator(".rr-index > button").first().click();
     const widthBefore = await w
       .locator(".rm-review")
       .evaluate((el) => el.clientWidth);

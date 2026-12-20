@@ -127,6 +127,8 @@ export default function App() {
     projectId = useRef<string | undefined>(undefined),
     step = useRef(0),
     toast = useRef(0);
+  const [antigravity, setAntigravity] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [install, Installed] = useState("");
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateBusy, setUpdateBusy] = useState<"" | "checking" | "downloading">(
@@ -472,6 +474,8 @@ export default function App() {
     </div>
   );
   const connected = !!a?.client;
+  const instruction = (antigravity ? "/revisemaster 请用 --client antigravity" : "请使用 revisemaster skill") +
+    '，运行连接器 "' + state?.script + '" 绑定当前聊天。等待我在 ReviseMaster 授权，再通过连接器领取任务、报告进度并提交备选方案。请勿直接编辑项目文件。';
   const agentUI = (
     <>
       <Field
@@ -479,7 +483,7 @@ export default function App() {
         detail={
           connected
             ? a!.sessionId
-            : "在 Claude Code、Claude Code 桌面版或 Codex 桌面版的原聊天中使用 revisemaster skill。"
+            : "先安装配套技能，再将连接指令发到你希望使用的原聊天中。"
         }
       >
         {connected && (
@@ -510,20 +514,19 @@ export default function App() {
           · 待处理 {a?.pending} 项
         </p>
       )}
-      <h3>连接器</h3>
-      <p>将下列指令发到要绑定的原聊天中。收到连接后，再为当前项目授权。</p>
-      <textarea
-        aria-label="连接指令"
-        readOnly
-        rows={5}
-        value={
-          '请使用 revisemaster skill，运行连接器 "' +
-          state?.script +
-          '" 绑定当前聊天，等待我的论文修订任务。请在原聊天持续等待，不直接修改项目。'
-        }
-        onFocus={(e) => e.target.select()}
-      />
-      <Field label="配套 skill" detail="安装到本机 Codex 与 Claude 技能目录。">
+      <Field label="连接指令" detail={connected ? "切换聊天前请先断开现有连接。" : "连接成功后，在这里授权读取当前项目。"}>
+        <select aria-label="选择聊天工具" value={antigravity ? "antigravity" : "default"}
+          onChange={e => {setAntigravity(e.target.value === "antigravity"); setCopied(false);}}>
+          <option value="default">Codex / Claude</option>
+          <option value="antigravity">Antigravity</option>
+        </select>
+        <button disabled={!state?.script} onClick={async () => {
+          try {await navigator.clipboard.writeText(instruction); setCopied(true);}
+          catch {document.querySelector<HTMLTextAreaElement>('[aria-label="连接指令"]')?.select();}
+        }}>{copied ? "已复制" : "复制指令"}</button>
+      </Field>
+      <textarea aria-label="连接指令" readOnly rows={4} value={instruction} onFocus={(e) => e.target.select()} />
+      <Field label="配套技能" detail="安装到 Codex、Claude 和已配置的 Antigravity。">
         <button
           onClick={() =>
             call("installSkill")

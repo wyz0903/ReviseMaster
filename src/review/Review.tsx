@@ -330,7 +330,7 @@ export default function Review({
   const [all, setAll] = useState(false);
   const [wide, setWide] = useState(false);
   const { notes, jobs } = state;
-  const [filter, setFilter] = useState<"all" | "ready" | "draft">("all");
+  const [filter, setFilter] = useState<"all" | "ready" | "draft" | "batch">("all");
   const [progress, setProgress] = useState<JobProgress>();
   useEffect(
     () =>
@@ -358,6 +358,28 @@ export default function Review({
   const composing = compose || !current;
   const submit = composing && !!text.trim();
   const count = drafts + (submit && !editing ? 1 : 0);
+  const batch = current?.job ? notes.filter(note => note.job === current.job) : [];
+  const accepted = batch.filter(note => note.status === "accepted").length;
+  const rejected = batch.filter(note => note.status === "rejected").length;
+  function files(note: Note) {
+    const versions = note.choice ? [note.choice] : note.variants || [];
+    return [...new Set(versions.flatMap(v => v.edits.map(e => e.renameTo ? e.path + " → " + e.renameTo : e.path)))].join("、");
+  }
+  const summary = "已采纳 " + accepted + " · 已拒绝 " + rejected + " · 共 " + batch.length + " 条";
+  const [receipt, setReceipt] = useState("");
+  async function copyReview() {
+    const lines = batch.map((note,i) => [
+      (i+1) + ". " + labels[note.status] + " · " + (note.anchors.map(label).join("、") || "全文与项目"),
+      note.text,
+      note.choice && "选择：" + note.choice.title,
+      files(note) && (note.choice ? "文件：" : "候选文件：") + files(note)
+    ].filter(Boolean).join("\n"));
+    try {
+      await navigator.clipboard.writeText(["审阅记录 · " + summary, ...lines].join("\n\n"));
+      setReceipt("已复制");
+    } catch {setError("无法写入剪贴板，请重试。");}
+  }
+  useEffect(() => setReceipt(""), [all, notes]);
   const nextReady =
     ready && incoming.length > 1
       ? incoming[(incoming.indexOf(current) + 1) % incoming.length]
@@ -488,7 +510,8 @@ export default function Review({
   const unresolved = !!current?.anchors.some(
     (a, i) => changed(a) && locations[i] === undefined,
   );
-  const pendingJob = jobs.find((j) => j.kind === "decisions");
+  const pendingJob = jobs.find((j) => j.kind === "decisions") ||
+    jobs.find(j => j.status === "processing" && (compose || all || j.id !== current?.job));
   const activeJob = jobs.find((j) => j.id === current?.job);
   const activity = (job: ActiveJob) => (
     <Activity
@@ -695,9 +718,9 @@ export default function Review({
               }}
             />
             <div className="rr-row">
-              <kbd>Ctrl + Enter</kbd>
+              <small className="rr-muted">先存为草稿</small>
               <button
-                className="primary rr-primary"
+                title="保存草稿 (Ctrl + Enter)"
                 disabled={!text.trim() || busy}
                 onClick={() => add()}
               >
@@ -707,9 +730,12 @@ export default function Review({
             </div>
             {!current && !anchors.length && (
               <p className="rr-muted">
-                在 PDF 中划词或框选图表，即可批注指定位置。多条批注可一起发送。
+                在 PDF 中划词或框选图表可指定位置。发送后，逐条对照原文并决定是否采纳。
               </p>
             )}
+            {(!connection.client || !allowed) && <button className="rr-link" onClick={openAgent}>
+              {connection.client ? "授权 Agent 读取当前项目" : "连接 Agent 领取批注"}
+            </button>}
           </div>
         ) : all ? (
           <div className="rr-index">
@@ -718,6 +744,7 @@ export default function Review({
               role="group"
               aria-label="筛选批注"
             >
+              {!!batch.length && <button aria-pressed={filter === "batch"} onClick={() => setFilter("batch")}>本批 {batch.length}</button>}
               {(["all", "ready", "draft"] as const).map((key) => (
                 <button
                   key={key}
@@ -732,13 +759,17 @@ export default function Review({
                 </button>
               ))}
             </div>
-            {filter !== "all" &&
+            {filter === "batch" && <div className="rr-row rr-summary">
+              <small>{summary}</small>
+              <button onClick={copyReview}>{receipt || "复制审阅记录"}</button>
+            </div>}
+            {filter !== "batch" && filter !== "all" &&
               !notes.some((note) => note.status === filter) && (
                 <p className="rr-muted">暂无{labels[filter]}批注</p>
               )}
             {notes.map(
               (note, i) =>
-                (filter === "all" || note.status === filter) && (
+                (filter === "all" || note.status === filter || (filter === "batch" && batch.includes(note))) && (
                   <button
                     key={note.id}
                     aria-pressed={current.id === note.id}
@@ -751,6 +782,8 @@ export default function Review({
                       </span>
                     </small>
                     <span>{note.text}</span>
+                    <small className="rr-reference">{note.anchors.map(label).join("、") || "全文与项目"}
+                      {files(note) && " · " + files(note)}</small>
                   </button>
                 ),
             )}
@@ -758,7 +791,12 @@ export default function Review({
         ) : (
           <>
             <div className="rr-request">
-              <small>本次批注</small>
+              <div className="rr-row">
+                <small>本次批注</small>
+                {!!batch.length && <button className="rr-batch" title="查看本批审阅记录" onClick={() => {setFilter("batch"); setAll(true);}}>
+                  本批已审 {accepted + rejected}/{batch.length} ›
+                </button>}
+              </div>
               <h3>{current.text}</h3>
             </div>
             {activeJob && activity(activeJob)}

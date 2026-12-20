@@ -22,6 +22,8 @@ $chat = "my-original-chat"
 & $runtime $agent status --session $chat
 ```
 
+In Antigravity, invoke `/revisemaster` in the intended conversation. Substitute `--client antigravity` for `--client codex-desktop` above. Use the connector even if the project is open in the editor. Do not use direct workspace edits or automatic apply. If the host pauses terminal execution, report that the wait has stopped and resume it in the same chat when permitted.
+
 If the author asked to open a specific project, request it with `open --path` and the absolute path. Project switching clears the binding. Reconnect as the same chat. Wait for the author to grant the project access in the application. Never take over another bound chat. A version mismatch requires the skill bundled with the installed desktop release.
 
 ## Receive and inspect a task

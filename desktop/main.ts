@@ -273,7 +273,7 @@ async function launch() {
           !(await native("confirm", {
             title: "安装或更新 ReviseMaster skill？",
             detail:
-              "将在当前用户的 Codex 和 Claude 技能目录中安装。已有的不同版本会先备份。",
+              "将在当前用户的 Codex、Claude 及已配置的 Antigravity 技能目录中安装。已有的不同版本会先备份。",
             label: "安装",
           }))
         )

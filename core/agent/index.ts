@@ -412,7 +412,7 @@ export async function createAgent(opts: Options) {
     }
     if (route === "/connect") {
       if (
-        !["claude-code", "claude-desktop", "codex-desktop", "other"].includes(
+        !["claude-code", "claude-desktop", "codex-desktop", "antigravity", "other"].includes(
           data.client,
         ) ||
         typeof data.sessionId !== "string" ||

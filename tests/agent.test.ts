@@ -202,6 +202,7 @@ test("All client labels, authorization, explicit retries, long polling and resta
     "claude-code",
     "claude-desktop",
     "codex-desktop",
+    "antigravity",
     "other",
   ]) {
     await request("connect", { client });
